@@ -12,6 +12,7 @@
           "Auth"
         ],
         "summary": "Login",
+        "description": "AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a\nwrong password both raise the exact same error, so neither reveals which was wrong.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -33,6 +34,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Invalid credentials."
           },
           "422": {
             "description": "Validation Error",
@@ -114,6 +118,36 @@
         }
       }
     },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Logout",
+        "description": "AC-006, NFR-004: revokes the caller's current session, so the same token can no\nlonger reach a member-only page (GET /auth/me's `current_session` refuses a revoked\none).",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -183,6 +217,18 @@
           "token"
         ],
         "title": "LoginResponse"
+      },
+      "LogoutResponse": {
+        "properties": {
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "LogoutResponse",
+        "description": "Body of POST /auth/logout: confirms the current session was revoked (AC-006,\nNFR-004), so the same token can no longer reach a member-only page."
       },
       "MemberRead": {
         "properties": {

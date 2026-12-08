@@ -29,6 +29,56 @@ function fillValidRegistration() {
   fireEvent.change(screen.getByLabelText("Short bio"), { target: { value: "Hello there." } });
 }
 
+describe("SignIn sign-in form", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+    window.localStorage.clear();
+  });
+
+  it("[AC-004] signs the member in and takes them to the home feed", async () => {
+    const password = crypto.randomUUID();
+    const token = crypto.randomUUID();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { token },
+      error: undefined,
+      response: { status: 200 },
+    });
+
+    renderScreen();
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "ilse.vandenberg@posteo.net" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(api.POST).toHaveBeenCalledWith("/auth/login", {
+      body: { email: "ilse.vandenberg@posteo.net", password },
+    });
+    await vi.waitFor(() => expect(window.localStorage.getItem("session_token")).toBe(token));
+  });
+
+  it("[AC-005] shows a generic invalid-credentials message that names no field", async () => {
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Invalid email or password." },
+      response: { status: 401 },
+    });
+
+    renderScreen();
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "ilse.vandenberg@posteo.net" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: crypto.randomUUID() },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
+    expect(screen.queryByText(/email.*wrong|password.*wrong/i)).toBeNull();
+    expect(window.localStorage.getItem("session_token")).toBeNull();
+  });
+});
+
 describe("SignIn registration form", () => {
   beforeEach(() => {
     vi.mocked(api.POST).mockReset();

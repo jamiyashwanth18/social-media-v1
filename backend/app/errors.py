@@ -29,5 +29,11 @@ WEAK_PASSWORD = ApiError(
     "Password does not meet the minimum strength rule.",
 )
 
-# GET /auth/me: no session, or a session token that expired from being idle too long.
+# POST /auth/login (AC-005, NFR-005): a wrong email and a wrong password get the exact
+# same message, so a reader cannot tell which one was wrong; the message itself names
+# neither field.
+INVALID_CREDENTIALS = ApiError(status.HTTP_401_UNAUTHORIZED, "Invalid credentials.")
+
+# GET /auth/me, POST /auth/logout: no session, or a session token that expired from
+# being idle too long, past its absolute lifetime, or already revoked.
 NOT_SIGNED_IN = ApiError(status.HTTP_401_UNAUTHORIZED, "Sign in first.")

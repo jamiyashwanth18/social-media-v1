@@ -11,11 +11,24 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, find_user, find_user_by_username, hash_password, issue_session
+from app.auth import (
+    USER_ROLE,
+    _now,
+    current_session,
+    find_user,
+    find_user_by_username,
+    hash_password,
+    issue_session,
+)
 from app.database import get_db
-from app.errors import EMAIL_ALREADY_REGISTERED, USERNAME_ALREADY_REGISTERED, WEAK_PASSWORD
-from app.models import User
-from app.schemas import MemberRead, RegisterRequest, RegisterResponse
+from app.errors import (
+    EMAIL_ALREADY_REGISTERED,
+    NOT_SIGNED_IN,
+    USERNAME_ALREADY_REGISTERED,
+    WEAK_PASSWORD,
+)
+from app.models import User, UserSession
+from app.schemas import LogoutResponse, MemberRead, RegisterRequest, RegisterResponse
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -62,3 +75,19 @@ def register(body: RegisterRequest, db: DbSession) -> RegisterResponse:
     token = issue_session(db, user)
     db.commit()
     return RegisterResponse(token=token, user=MemberRead.model_validate(user))
+
+
+@router.post(
+    "/logout",
+    responses={NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail}},
+)
+def logout(
+    record: Annotated[UserSession, Depends(current_session)], db: DbSession
+) -> LogoutResponse:
+    """AC-006, NFR-004: revokes the caller's current session, so the same token can no
+    longer reach a member-only page (GET /auth/me's `current_session` refuses a revoked
+    one).
+    """
+    record.revoked_at = _now()
+    db.commit()
+    return LogoutResponse(revoked=True)

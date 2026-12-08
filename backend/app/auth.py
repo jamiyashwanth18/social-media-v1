@@ -20,14 +20,14 @@ from typing import Annotated, Any
 from uuid import uuid4
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN
+from app.errors import INVALID_CREDENTIALS, NOT_SIGNED_IN
 from app.models import User, UserSession
 from app.schemas import MemberRead
 
@@ -147,15 +147,16 @@ def _refused() -> HTTPException:
     )
 
 
-def current_user(
+def current_session(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
-) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+) -> UserSession:
+    """The signed-in session record. POST /auth/logout depends on this (not on
+    `current_user`): it needs the record itself, to revoke it.
 
     Refuses a token with no matching session, a revoked one, one past its absolute
-    lifetime, or one idle for longer than IDLE_TIMEOUT; otherwise slides the idle window
-    forward and commits that, so the next call sees it too.
+    lifetime, or one idle for longer than IDLE_TIMEOUT (AC-007); otherwise slides the
+    idle window forward and commits that, so the next call sees it too.
     """
     if credentials is None:
         raise _refused()
@@ -171,18 +172,37 @@ def current_user(
     ):
         raise _refused()
     record.last_active_at = now
+    session.commit()
+    return record
+
+
+def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[Session, Depends(get_db)],
+) -> User:
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Same checks as `current_session` (same token, same idle expiry), returning the
+    user it belongs to rather than the session record.
+    """
+    record = current_session(credentials, session)
     user = session.get(User, record.user_id)
     if user is None:
         raise _refused()
-    session.commit()
     return user
 
 
-@router.post("/login")
+@router.post(
+    "/login",
+    responses={INVALID_CREDENTIALS.status_code: {"description": INVALID_CREDENTIALS.detail}},
+)
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
+    """AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a
+    wrong password both raise the exact same error, so neither reveals which was wrong.
+    """
     user = find_user(session, body.email.strip())
     if user is None or not verify_password(body.password, user.password_hash or ""):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
+        raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.detail)
     token = issue_session(session, user)
     session.commit()
     return LoginResponse(token=token)

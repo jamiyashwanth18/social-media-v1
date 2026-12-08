@@ -72,3 +72,11 @@ class RegisterResponse(ApiModel):
 
     token: str
     user: MemberRead
+
+
+class LogoutResponse(ApiModel):
+    """Body of POST /auth/logout: confirms the current session was revoked (AC-006,
+    NFR-004), so the same token can no longer reach a member-only page.
+    """
+
+    revoked: bool = True

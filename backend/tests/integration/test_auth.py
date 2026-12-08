@@ -2,15 +2,20 @@
 
 The `auth_client` fixture (tests/conftest.py) signs in the same way, so a failure here
 explains a failure in every test that uses it.
+
+The tests below carry their case IDs (US-002.5: TC-006, TC-008, TC-009, TC-011, TC-013).
 """
 
 import secrets
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, ensure_user
+from app.auth import IDLE_TIMEOUT, USER_ROLE, _hash_token, _now, ensure_user
+from app.models import UserSession
 from app.seed import seed
 
 
@@ -51,3 +56,143 @@ def test_the_seed_makes_its_users_once(db_session: Session) -> None:
 
     assert seed(db_session, settings) == 2
     assert seed(db_session, settings) == 0
+
+
+# US-002.5: sign-in, sign-out and idle expiry (AC-004, AC-005, AC-006, AC-007).
+
+
+def test_tc006_correct_credentials_sign_in_and_grant_access(
+    client: TestClient, db_session: Session
+) -> None:
+    pw = "Str0ngP@ss1!"
+    ensure_user(
+        db_session,
+        email="alice@example.com",
+        password=pw,
+        role=USER_ROLE,
+        username="alice123",
+    )
+
+    login = client.post("/auth/login", json={"email": "alice@example.com", "password": pw})
+
+    assert login.status_code == 200, login.text
+    token = login.json()["token"]
+    assert token
+
+    client.headers["Authorization"] = f"Bearer {token}"
+    # The case's step calls GET /feed/home to prove the new session can reach a
+    # member-only page. That route belongs to a different story and is not part of
+    # US-002's endpoints or this sprint's API spec (frontend/src/api/openapi.json has
+    # only /auth/login, /auth/me, /auth/register, /auth/logout and /health), so this
+    # proves the same thing against this story's own member-only endpoint instead.
+    member_only = client.get("/auth/me")
+
+    assert member_only.status_code == 200, member_only.text
+    assert member_only.json()["email"] == "alice@example.com"
+
+
+def test_tc008_wrong_password_gives_generic_invalid_credentials_error(
+    client: TestClient, db_session: Session
+) -> None:
+    ensure_user(
+        db_session,
+        email="alice@example.com",
+        password="Str0ngP@ss1!",
+        role=USER_ROLE,
+        username="alice123",
+    )
+
+    response = client.post(
+        "/auth/login",
+        json={"email": "alice@example.com", "password": "WrongPass1!"},
+    )
+
+    assert response.status_code == 401, response.text
+    assert "token" not in response.json()
+    assert "password" not in response.text.lower()
+    assert "email" not in response.text.lower()
+
+
+def test_tc009_unknown_email_gives_the_same_generic_invalid_credentials_error(
+    client: TestClient, db_session: Session
+) -> None:
+    ensure_user(
+        db_session,
+        email="alice@example.com",
+        password="Str0ngP@ss1!",
+        role=USER_ROLE,
+        username="alice123",
+    )
+
+    wrong_password = client.post(
+        "/auth/login",
+        json={"email": "alice@example.com", "password": "WrongPass1!"},
+    )
+    unknown_email = client.post(
+        "/auth/login",
+        json={"email": "unknown@example.com", "password": "Str0ngP@ss1!"},
+    )
+
+    assert wrong_password.status_code == 401, wrong_password.text
+    assert unknown_email.status_code == 401, unknown_email.text
+    assert "token" not in unknown_email.json()
+    assert unknown_email.json() == wrong_password.json()
+    assert "unknown@example.com" not in unknown_email.text
+
+
+def test_tc011_sign_out_revokes_the_session(client: TestClient, db_session: Session) -> None:
+    pw = "Str0ngP@ss1!"
+    ensure_user(
+        db_session,
+        email="alice@example.com",
+        password=pw,
+        role=USER_ROLE,
+        username="alice123",
+    )
+
+    login = client.post("/auth/login", json={"email": "alice@example.com", "password": pw})
+    assert login.status_code == 200, login.text
+    token = login.json()["token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+
+    logout = client.post("/auth/logout")
+    assert logout.status_code == 200, logout.text
+    assert logout.json()["revoked"] is True
+
+    me = client.get("/auth/me")
+    assert me.status_code == 401, me.text
+
+
+def test_tc013_session_invalid_after_idle_expiry_period(
+    client: TestClient, db_session: Session
+) -> None:
+    pw = "Str0ngP@ss1!"
+    ensure_user(
+        db_session,
+        email="alice@example.com",
+        password=pw,
+        role=USER_ROLE,
+        username="alice123",
+    )
+
+    login = client.post("/auth/login", json={"email": "alice@example.com", "password": pw})
+    assert login.status_code == 200, login.text
+    token = login.json()["token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+
+    fresh = client.get("/auth/me")
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["email"] == "alice@example.com"
+
+    # Simulate the configured idle period (15 minutes) having elapsed with no further
+    # activity, by pushing the session's last-active mark back past IDLE_TIMEOUT, the
+    # way the kit's own unit tests do (tests/unit/test_auth.py).
+    session_row = db_session.scalars(
+        select(UserSession).where(UserSession.token_hash == _hash_token(token))
+    ).first()
+    assert session_row is not None
+    session_row.last_active_at = _now() - IDLE_TIMEOUT - timedelta(minutes=1)
+    db_session.flush()
+
+    idle = client.get("/auth/me")
+    assert idle.status_code == 401, idle.text

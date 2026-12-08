@@ -13,7 +13,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
+        /**
+         * Login
+         * @description AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a
+         *     wrong password both raise the exact same error, so neither reveals which was wrong.
+         */
         post: operations["login_auth_login_post"];
         delete?: never;
         options?: never;
@@ -61,6 +65,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description AC-006, NFR-004: revokes the caller's current session, so the same token can no
+         *     longer reach a member-only page (GET /auth/me's `current_session` refuses a revoked
+         *     one).
+         */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -101,6 +127,18 @@ export interface components {
         LoginResponse: {
             /** Token */
             token: string;
+        };
+        /**
+         * LogoutResponse
+         * @description Body of POST /auth/logout: confirms the current session was revoked (AC-006,
+         *     NFR-004), so the same token can no longer reach a member-only page.
+         */
+        LogoutResponse: {
+            /**
+             * Revoked
+             * @default true
+             */
+            revoked: boolean;
         };
         /**
          * MemberRead
@@ -191,6 +229,13 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
+            /** @description Invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -260,6 +305,33 @@ export interface operations {
             };
             /** @description Password does not meet the minimum strength rule. Or a required field was left blank. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

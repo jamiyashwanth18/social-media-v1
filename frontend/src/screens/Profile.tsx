@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken } from "@/lib/api";
 
 const { Button, Input, Textarea, Label, Checkbox, Avatar } = UI;
 
@@ -186,6 +188,14 @@ export default function Screen() {
     setProfile({ display_name: form.display_name.trim(), bio: form.bio.trim() });
     setEditing(false);
     setSaved(true);
+  }
+
+  async function handleSignOut() {
+    // AC-006, NFR-004: revoke the session on the server, then clear it locally so this
+    // device can no longer reach a member-only page without signing in again.
+    await api.POST("/auth/logout");
+    clearSessionToken();
+    navigate("sign-in");
   }
 
   function onFollowClick() {
@@ -655,7 +665,7 @@ export default function Screen() {
               </dl>
               <div className="my-5" style={{ borderTop: "1px solid " + HAIRLINE_SOFT }} />
               <Button
-                onClick={() => navigate("sign-in")}
+                onClick={handleSignOut}
                 className={"min-h-[44px] w-full px-4 " + focusCls}
                 style={{
                   backgroundColor: "transparent",

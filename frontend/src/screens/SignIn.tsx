@@ -17,14 +17,6 @@ const BIO_MAX = 160;
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 20;
 
-// Members who already exist in this prototype's directory (sign-in mode only: registration
-// is checked against the real directory through POST /auth/register).
-const MEMBER_EMAILS = [
-  "ilse.vandenberg@posteo.net",
-  "noor.hakimi@fastmail.com",
-  "tomas.ferreira@proton.me",
-];
-
 // The field a 422 validation error names, mapped to the key the form's error state uses.
 const FIELD_KEYS = ["email", "username", "displayName", "bio", "password"];
 
@@ -45,7 +37,7 @@ export default function Screen() {
   const [bio, setBio] = React.useState("");
   const [errors, setErrors] = React.useState({});
   const [formError, setFormError] = React.useState(null);
-  const [status, setStatus] = React.useState("idle"); // idle | working | signed-in | registered
+  const [status, setStatus] = React.useState("idle"); // idle | working | registered
 
   const field = {
     border: HAIRLINE,
@@ -57,24 +49,33 @@ export default function Screen() {
   const label = { color: brand.neutralColor, letterSpacing: "0.18em" };
   const errorField = { ...field, border: "1px solid " + brand.accentColor };
 
-  const done = status === "signed-in" || status === "registered";
+  const done = status === "registered";
 
   React.useEffect(() => {
     if (status !== "working") return undefined;
+    let cancelled = false;
+
     if (mode === "signin") {
-      const timer = setTimeout(() => {
-        const mail = email.trim().toLowerCase();
-        if (MEMBER_EMAILS.indexOf(mail) !== -1 && password.length >= MIN_PASSWORD) {
-          setStatus("signed-in");
-        } else {
+      (async () => {
+        const { data, error } = await api.POST("/auth/login", {
+          body: { email: email.trim(), password },
+        });
+        if (cancelled) return;
+        if (error || !data) {
           setStatus("idle");
-          setFormError("That email and password don't match an account. Check both and try again.");
+          // AC-005, NFR-005: a generic message, whichever field was wrong.
+          setFormError((error && error.detail) || "Invalid email or password.");
+          return;
         }
-      }, 600);
-      return () => clearTimeout(timer);
+        setSessionToken(data.token);
+        // AC-004: signed in, taken straight to the home feed.
+        navigate("feed");
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
 
-    let cancelled = false;
     (async () => {
       const { data, error, response } = await api.POST("/auth/register", {
         body: {
@@ -118,7 +119,7 @@ export default function Screen() {
     return () => {
       cancelled = true;
     };
-  }, [status, mode, email, password, username, displayName, bio]);
+  }, [status, mode, email, password, username, displayName, bio, navigate]);
 
   function validate() {
     const next = {};
@@ -215,14 +216,10 @@ export default function Screen() {
         {done ? (
           <div>
             <p role="status" className="mt-8 text-xl" style={{ fontFamily: brand.fontHeading }}>
-              {status === "signed-in"
-                ? "Signed in. Your feed is waiting."
-                : "Account created. You're posting as @" + username.trim().toLowerCase() + "."}
+              {"Account created. You're posting as @" + username.trim().toLowerCase() + "."}
             </p>
             <p className="mt-3 text-sm leading-6" style={{ color: brand.neutralColor }}>
-              {status === "signed-in"
-                ? "We'll keep this session open on this device until you sign out."
-                : "Follow a few people and your home feed fills up straight away."}
+              Follow a few people and your home feed fills up straight away.
             </p>
             <button
               type="button"
