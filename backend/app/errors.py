@@ -1,0 +1,33 @@
+"""Error codes: one constant per rejection an endpoint of this story returns.
+
+Each pairs the HTTP status with the short, specific message the frontend shows (next to
+the field it names, when it names one), so a route's `responses=` and the handler that
+later raises the error read the same text from one place.
+"""
+
+from dataclasses import dataclass
+
+from fastapi import status
+
+
+@dataclass(frozen=True)
+class ApiError:
+    status_code: int
+    detail: str
+
+
+# POST /auth/register (AC-002): the email and the username are checked separately, so
+# the visitor is told which one is already in use.
+EMAIL_ALREADY_REGISTERED = ApiError(status.HTTP_409_CONFLICT, "This email is already in use.")
+USERNAME_ALREADY_REGISTERED = ApiError(status.HTTP_409_CONFLICT, "This username is already in use.")
+
+# POST /auth/register (AC-003, NFR-002): a password that fails the minimum strength rule.
+# A blank or missing field is rejected by the request model itself (a 422 FastAPI already
+# produces, naming the field), so it needs no separate constant here.
+WEAK_PASSWORD = ApiError(
+    status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "Password does not meet the minimum strength rule.",
+)
+
+# GET /auth/me: no session, or a session token that expired from being idle too long.
+NOT_SIGNED_IN = ApiError(status.HTTP_401_UNAUTHORIZED, "Sign in first.")

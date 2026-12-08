@@ -1,6 +1,8 @@
 """SQLAlchemy models: one class per entity in the approved data model."""
 
-from sqlalchemy import String
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -11,5 +13,28 @@ class User(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False)
+    username: Mapped[str] = mapped_column(String(50), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    bio: Mapped[str] = mapped_column(String(280), nullable=False, default="")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), nullable=False)
+
+
+class UserSession(Base):
+    """A signed-in session (US-001). The raw token POST /auth/register and POST
+    /auth/login hand back is never stored: only its SHA-256 hash, in `token_hash`, so a
+    leaked row cannot be replayed as a bearer token. `last_active_at` slides forward on
+    every call that uses the token (app/auth.py's `current_user`); once it falls more
+    than the idle timeout behind, or `expires_at` passes, the session is no longer
+    signed in.
+    """
+
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+    last_active_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(), nullable=True)

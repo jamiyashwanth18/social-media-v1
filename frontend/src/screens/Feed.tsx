@@ -7,9 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Textarea, Label, Avatar, Tabs, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { X, Bell, Home, AlertCircle, CheckCircle } = Icons;
 
 // Feed: compose a short thought, read the home (follow-based) or explore timeline.
@@ -20,42 +19,148 @@ const PAGE = 5;
 const ME = { name: "Yashwanth Jami", handle: "yashj" };
 
 const HOME_POSTS = [
-  { id: "p-8841", name: "Mira Halvorsen", handle: "mirahal", time: "12m", likes: 14, replies: 3,
-    body: "Rewrote the opening of chapter four on the tram. Four stops, ninety words, and the first one that does not lie." },
-  { id: "p-8838", name: "Tobias Reinhardt", handle: "treinhardt", time: "47m", likes: 6, replies: 1,
-    body: "The bakery on Kongens Gate has gone back to proofing overnight. You can tell from the crust before you taste anything." },
-  { id: "p-8830", name: "Ada Nwachukwu", handle: "adanwa", time: "2h", likes: 58, replies: 11,
-    body: "Six years in and I still write the migration by hand before I let the tool generate it. Not pride. I just want to know what it will do at 3am." },
-  { id: "p-8822", name: "Jonas Lindqvist", handle: "jlindqvist", time: "5h", likes: 23, replies: 2, edited: true,
-    body: "Winter light here lasts about four hours. You learn to schedule the things that need a window." },
-  { id: "p-8810", name: "Priya Raman", handle: "priyaraman", time: "22:10", likes: 97, replies: 19,
-    body: "Finished the last of my grandmother's cardamom. I rationed it for two years. Tomorrow I buy ordinary cardamom and get on with it." },
-  { id: "p-8804", name: "Helene Dubois", handle: "helenedubois", time: "19:02", likes: 41, replies: 7,
-    body: "A reader wrote to say she read the book twice in one week. I have not read anything twice since 2019." },
+  {
+    id: "p-8841",
+    name: "Mira Halvorsen",
+    handle: "mirahal",
+    time: "12m",
+    likes: 14,
+    replies: 3,
+    body: "Rewrote the opening of chapter four on the tram. Four stops, ninety words, and the first one that does not lie.",
+  },
+  {
+    id: "p-8838",
+    name: "Tobias Reinhardt",
+    handle: "treinhardt",
+    time: "47m",
+    likes: 6,
+    replies: 1,
+    body: "The bakery on Kongens Gate has gone back to proofing overnight. You can tell from the crust before you taste anything.",
+  },
+  {
+    id: "p-8830",
+    name: "Ada Nwachukwu",
+    handle: "adanwa",
+    time: "2h",
+    likes: 58,
+    replies: 11,
+    body: "Six years in and I still write the migration by hand before I let the tool generate it. Not pride. I just want to know what it will do at 3am.",
+  },
+  {
+    id: "p-8822",
+    name: "Jonas Lindqvist",
+    handle: "jlindqvist",
+    time: "5h",
+    likes: 23,
+    replies: 2,
+    edited: true,
+    body: "Winter light here lasts about four hours. You learn to schedule the things that need a window.",
+  },
+  {
+    id: "p-8810",
+    name: "Priya Raman",
+    handle: "priyaraman",
+    time: "22:10",
+    likes: 97,
+    replies: 19,
+    body: "Finished the last of my grandmother's cardamom. I rationed it for two years. Tomorrow I buy ordinary cardamom and get on with it.",
+  },
+  {
+    id: "p-8804",
+    name: "Helene Dubois",
+    handle: "helenedubois",
+    time: "19:02",
+    likes: 41,
+    replies: 7,
+    body: "A reader wrote to say she read the book twice in one week. I have not read anything twice since 2019.",
+  },
 ];
 
 const EXPLORE_POSTS = [
-  { id: "x-5512", name: "Soren Vestergaard", handle: "sorenv", time: "3m", likes: 2, replies: 0,
-    body: "Shipped it at 23:50 so it still counts as Monday." },
-  { id: "x-5509", name: "Nadia Boulaich", handle: "nadiab", time: "18m", likes: 31, replies: 5,
-    body: "Every map of this city is wrong about the stairs." },
-  { id: "x-5501", name: "Marcus Oyelaran", handle: "moyelaran", time: "1h", likes: 164, replies: 28,
-    body: "People say they want honest feedback. Most of the time what they want is accurate praise." },
-  { id: "x-5494", name: "Keiko Tanaka", handle: "keikot", time: "2h", likes: 72, replies: 4,
-    body: "Three weeks of rain, then a morning so clear the mountains looked rendered." },
-  { id: "x-5488", name: "Ruth Albrecht", handle: "ralbrecht", time: "4h", likes: 18, replies: 6, edited: true,
-    body: "I keep a list of sentences I wish I had written. It is up to 212." },
-  { id: "x-5477", name: "Dmitri Sokolov", handle: "dsokolov", time: "6h", likes: 9, replies: 1,
-    body: "Repaired the bike light instead of buying one. Ninety minutes to save eleven euros. Worth it, apparently." },
-  { id: "x-5465", name: "Fatima El Amrani", handle: "fzelamrani", time: "21:40", likes: 210, replies: 33,
-    body: "The quietest hour in a hospital is four in the morning and almost nobody writes about it." },
-  { id: "x-5460", name: "Liam Brennan", handle: "liambrennan", time: "18:30", likes: 47, replies: 12,
-    body: "Started learning cello at 41. My neighbours have been remarkably generous about it." },
+  {
+    id: "x-5512",
+    name: "Soren Vestergaard",
+    handle: "sorenv",
+    time: "3m",
+    likes: 2,
+    replies: 0,
+    body: "Shipped it at 23:50 so it still counts as Monday.",
+  },
+  {
+    id: "x-5509",
+    name: "Nadia Boulaich",
+    handle: "nadiab",
+    time: "18m",
+    likes: 31,
+    replies: 5,
+    body: "Every map of this city is wrong about the stairs.",
+  },
+  {
+    id: "x-5501",
+    name: "Marcus Oyelaran",
+    handle: "moyelaran",
+    time: "1h",
+    likes: 164,
+    replies: 28,
+    body: "People say they want honest feedback. Most of the time what they want is accurate praise.",
+  },
+  {
+    id: "x-5494",
+    name: "Keiko Tanaka",
+    handle: "keikot",
+    time: "2h",
+    likes: 72,
+    replies: 4,
+    body: "Three weeks of rain, then a morning so clear the mountains looked rendered.",
+  },
+  {
+    id: "x-5488",
+    name: "Ruth Albrecht",
+    handle: "ralbrecht",
+    time: "4h",
+    likes: 18,
+    replies: 6,
+    edited: true,
+    body: "I keep a list of sentences I wish I had written. It is up to 212.",
+  },
+  {
+    id: "x-5477",
+    name: "Dmitri Sokolov",
+    handle: "dsokolov",
+    time: "6h",
+    likes: 9,
+    replies: 1,
+    body: "Repaired the bike light instead of buying one. Ninety minutes to save eleven euros. Worth it, apparently.",
+  },
+  {
+    id: "x-5465",
+    name: "Fatima El Amrani",
+    handle: "fzelamrani",
+    time: "21:40",
+    likes: 210,
+    replies: 33,
+    body: "The quietest hour in a hospital is four in the morning and almost nobody writes about it.",
+  },
+  {
+    id: "x-5460",
+    name: "Liam Brennan",
+    handle: "liambrennan",
+    time: "18:30",
+    likes: 47,
+    replies: 12,
+    body: "Started learning cello at 41. My neighbours have been remarkably generous about it.",
+  },
 ];
 
 function alpha(hex, a) {
   const h = String(hex).replace("#", "");
-  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const full =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h;
   const n = parseInt(full, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
@@ -76,13 +181,20 @@ function PostRow({ post, t, isNew, onOpen, onReply }) {
         <div className="flex items-center gap-3">
           <Avatar name={post.name} className="h-8 w-8 shrink-0" />
           <div className="min-w-0">
-            <h3 className="truncate text-base" style={{ fontFamily: brand.fontHeading, color: t.text }}>
+            <h3
+              className="truncate text-base"
+              style={{ fontFamily: brand.fontHeading, color: t.text }}
+            >
               {post.name}
             </h3>
-            <p className="truncate text-sm" style={{ color: t.muted }}>@{post.handle}</p>
+            <p className="truncate text-sm" style={{ color: t.muted }}>
+              @{post.handle}
+            </p>
           </div>
           {post.edited ? (
-            <span className="ml-auto text-xs" style={{ color: t.muted }}>Edited</span>
+            <span className="ml-auto text-xs" style={{ color: t.muted }}>
+              Edited
+            </span>
           ) : null}
         </div>
 
@@ -166,12 +278,20 @@ export default function Screen() {
       return;
     }
     if (text.length > CHAR_LIMIT) {
-      setError("You are " + (text.length - CHAR_LIMIT) + " characters over the 500 limit. Trim it, then post.");
+      setError(
+        "You are " +
+          (text.length - CHAR_LIMIT) +
+          " characters over the 500 limit. Trim it, then post.",
+      );
       setPosted(false);
       return;
     }
     const id = "p-" + (9000 + mine.length);
-    setMine([{ id: id, name: ME.name, handle: ME.handle, time: "now", likes: 0, replies: 0, body: text }].concat(mine));
+    setMine(
+      [
+        { id: id, name: ME.name, handle: ME.handle, time: "now", likes: 0, replies: 0, body: text },
+      ].concat(mine),
+    );
     setNewId(id);
     setDraft("");
     setError("");
@@ -191,20 +311,28 @@ export default function Screen() {
   }
 
   const css =
-    ".vlv *:focus-visible{outline:2px solid " + t.accent + ";outline-offset:2px;border-radius:6px}" +
-    ".vlv textarea:focus{border-color:" + t.accent + "}" +
+    ".vlv *:focus-visible{outline:2px solid " +
+    t.accent +
+    ";outline-offset:2px;border-radius:6px}" +
+    ".vlv textarea:focus{border-color:" +
+    t.accent +
+    "}" +
     "@keyframes vlvEnter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}" +
     ".vlv-enter{animation:vlvEnter .32s ease-out}" +
     "@media (prefers-reduced-motion: reduce){.vlv-enter{animation:none}}";
 
   return (
-    <div className="vlv min-h-full px-6 py-8" style={{ fontFamily: brand.fontBody, color: t.text, backgroundColor: brand.backgroundColor }}>
+    <div
+      className="vlv min-h-full px-6 py-8"
+      style={{ fontFamily: brand.fontBody, color: t.text, backgroundColor: brand.backgroundColor }}
+    >
       <style>{css}</style>
       <div className="mx-auto max-w-3xl">
-
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[34px] leading-tight" style={{ fontFamily: brand.fontHeading }}>Feed</h1>
+            <h1 className="text-[34px] leading-tight" style={{ fontFamily: brand.fontHeading }}>
+              Feed
+            </h1>
             <p className="mt-2 text-sm" style={{ color: t.muted }}>
               Short thoughts, newest first. Nothing else.
             </p>
@@ -220,18 +348,29 @@ export default function Screen() {
         </header>
 
         {member ? (
-          <section className="mt-8 rounded-[6px] border p-6" style={{ borderColor: t.hair, backgroundColor: t.surface }}>
+          <section
+            className="mt-8 rounded-[6px] border p-6"
+            style={{ borderColor: t.hair, backgroundColor: t.surface }}
+          >
             <h2 className="sr-only">Write a thought</h2>
             <form onSubmit={publish}>
               <div className="flex items-center gap-3">
                 <Avatar name={ME.name} className="h-9 w-9" />
                 <div>
-                  <p className="text-sm" style={{ color: t.text }}>{ME.name}</p>
-                  <p className="text-xs" style={{ color: t.muted }}>@{ME.handle}</p>
+                  <p className="text-sm" style={{ color: t.text }}>
+                    {ME.name}
+                  </p>
+                  <p className="text-xs" style={{ color: t.muted }}>
+                    @{ME.handle}
+                  </p>
                 </div>
               </div>
 
-              <Label htmlFor="thought" className="mt-5 block text-xs uppercase tracking-[0.16em]" style={{ color: t.muted }}>
+              <Label
+                htmlFor="thought"
+                className="mt-5 block text-xs uppercase tracking-[0.16em]"
+                style={{ color: t.muted }}
+              >
                 What are you thinking?
               </Label>
               <Textarea
@@ -239,17 +378,28 @@ export default function Screen() {
                 ref={area}
                 rows={3}
                 value={draft}
-                onChange={(e) => { setDraft(e.target.value); if (error) setError(""); if (posted) setPosted(false); }}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (error) setError("");
+                  if (posted) setPosted(false);
+                }}
                 aria-describedby="thought-count thought-error"
                 aria-invalid={over || !!error}
                 placeholder="Plain text, up to 500 characters."
                 className="mt-2 w-full resize-none border bg-transparent p-3 text-[16px] leading-relaxed"
-                style={{ borderColor: over ? t.text : t.hair, color: t.text, borderRadius: brand.radius }}
+                style={{
+                  borderColor: over ? t.text : t.hair,
+                  color: t.text,
+                  borderRadius: brand.radius,
+                }}
               />
 
               {error ? (
-                <p id="thought-error" className="mt-3 flex items-start gap-2 rounded-[6px] border px-3 py-2 text-sm"
-                   style={{ borderColor: t.hair, backgroundColor: t.raised, color: t.text }}>
+                <p
+                  id="thought-error"
+                  className="mt-3 flex items-start gap-2 rounded-[6px] border px-3 py-2 text-sm"
+                  style={{ borderColor: t.hair, backgroundColor: t.raised, color: t.text }}
+                >
                   <AlertCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" /> {error}
                 </p>
               ) : null}
@@ -258,10 +408,24 @@ export default function Screen() {
                 <div className="flex items-center gap-3">
                   <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90" aria-hidden="true">
                     <circle cx="18" cy="18" r="15" fill="none" stroke={t.hair} strokeWidth="2" />
-                    <circle cx="18" cy="18" r="15" fill="none" stroke={over ? t.text : t.accent} strokeWidth="2"
-                            strokeLinecap="round" strokeDasharray={94.2} strokeDashoffset={94.2 * (1 - pct)} />
+                    <circle
+                      cx="18"
+                      cy="18"
+                      r="15"
+                      fill="none"
+                      stroke={over ? t.text : t.accent}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeDasharray={94.2}
+                      strokeDashoffset={94.2 * (1 - pct)}
+                    />
                   </svg>
-                  <p id="thought-count" aria-live="polite" className="text-sm" style={{ color: over ? t.text : t.muted, fontVariantNumeric: "tabular-nums" }}>
+                  <p
+                    id="thought-count"
+                    aria-live="polite"
+                    className="text-sm"
+                    style={{ color: over ? t.text : t.muted, fontVariantNumeric: "tabular-nums" }}
+                  >
                     {over ? Math.abs(left) + " over the 500 limit" : left + " characters left"}
                   </p>
                 </div>
@@ -269,7 +433,11 @@ export default function Screen() {
                   type="submit"
                   disabled={over}
                   className="min-h-11 px-6"
-                  style={{ backgroundColor: over ? t.raised : t.accent, color: over ? t.muted : brand.backgroundColor, borderRadius: brand.radius }}
+                  style={{
+                    backgroundColor: over ? t.raised : t.accent,
+                    color: over ? t.muted : brand.backgroundColor,
+                    borderRadius: brand.radius,
+                  }}
                 >
                   Post thought
                 </Button>
@@ -277,38 +445,76 @@ export default function Screen() {
             </form>
 
             {posted ? (
-              <p className="vlv-enter mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm" style={{ borderColor: t.hair, color: t.muted }}>
+              <p
+                className="vlv-enter mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm"
+                style={{ borderColor: t.hair, color: t.muted }}
+              >
                 <CheckCircle size={15} aria-hidden="true" style={{ color: t.accent }} />
                 Posted. It is on your profile too.
-                <button type="button" className="min-h-11 px-2 underline" style={{ color: t.accent }} onClick={() => navigate("profile")}>
+                <button
+                  type="button"
+                  className="min-h-11 px-2 underline"
+                  style={{ color: t.accent }}
+                  onClick={() => navigate("profile")}
+                >
                   View on your profile
                 </button>
               </p>
             ) : null}
           </section>
         ) : (
-          <section className="mt-8 rounded-[6px] border p-6" style={{ borderColor: t.hair, backgroundColor: t.surface }}>
-            <h2 className="text-xl" style={{ fontFamily: brand.fontHeading }}>Reading as a visitor</h2>
+          <section
+            className="mt-8 rounded-[6px] border p-6"
+            style={{ borderColor: t.hair, backgroundColor: t.surface }}
+          >
+            <h2 className="text-xl" style={{ fontFamily: brand.fontHeading }}>
+              Reading as a visitor
+            </h2>
             <p className="mt-2 max-w-[60ch] text-sm leading-relaxed" style={{ color: t.muted }}>
-              Every post and reply here is public, so read as long as you like. An account lets you post, follow and reply.
+              Every post and reply here is public, so read as long as you like. An account lets you
+              post, follow and reply.
             </p>
-            <Button className="mt-5 min-h-11 px-6" onClick={() => navigate("sign-in")}
-                    style={{ backgroundColor: t.accent, color: brand.backgroundColor, borderRadius: brand.radius }}>
+            <Button
+              className="mt-5 min-h-11 px-6"
+              onClick={() => navigate("sign-in")}
+              style={{
+                backgroundColor: t.accent,
+                color: brand.backgroundColor,
+                borderRadius: brand.radius,
+              }}
+            >
               Create an account
             </Button>
           </section>
         )}
 
         {prompt ? (
-          <div role="status" className="vlv-enter mt-6 flex flex-wrap items-center gap-3 rounded-[6px] border px-4 py-3"
-               style={{ borderColor: t.hair, backgroundColor: t.raised }}>
-            <p className="text-sm" style={{ color: t.text }}>Sign in to reply to {prompt}.</p>
-            <Button className="ml-auto min-h-11" onClick={() => navigate("sign-in")}
-                    style={{ backgroundColor: t.accent, color: brand.backgroundColor, borderRadius: brand.radius }}>
+          <div
+            role="status"
+            className="vlv-enter mt-6 flex flex-wrap items-center gap-3 rounded-[6px] border px-4 py-3"
+            style={{ borderColor: t.hair, backgroundColor: t.raised }}
+          >
+            <p className="text-sm" style={{ color: t.text }}>
+              Sign in to reply to {prompt}.
+            </p>
+            <Button
+              className="ml-auto min-h-11"
+              onClick={() => navigate("sign-in")}
+              style={{
+                backgroundColor: t.accent,
+                color: brand.backgroundColor,
+                borderRadius: brand.radius,
+              }}
+            >
               Sign in
             </Button>
-            <button type="button" aria-label="Dismiss the sign-in prompt" onClick={() => setPrompt(null)}
-                    className="flex h-11 w-11 items-center justify-center rounded-[6px]" style={{ color: t.muted }}>
+            <button
+              type="button"
+              aria-label="Dismiss the sign-in prompt"
+              onClick={() => setPrompt(null)}
+              className="flex h-11 w-11 items-center justify-center rounded-[6px]"
+              style={{ color: t.muted }}
+            >
               <X size={16} aria-hidden="true" />
             </button>
           </div>
@@ -316,9 +522,15 @@ export default function Screen() {
 
         <div className="mt-10">
           <Tabs
-            tabs={[{ key: "home", label: "Home" }, { key: "explore", label: "Explore" }]}
+            tabs={[
+              { key: "home", label: "Home" },
+              { key: "explore", label: "Explore" },
+            ]}
             active={tab}
-            onChange={(k) => { setTab(k); setPrompt(null); }}
+            onChange={(k) => {
+              setTab(k);
+              setPrompt(null);
+            }}
           />
         </div>
 
@@ -326,9 +538,17 @@ export default function Screen() {
           <h2 className="text-xl" style={{ fontFamily: brand.fontHeading }}>
             {tab === "home" ? "People you follow" : "Recent across the site"}
           </h2>
-          <p className="flex items-center gap-3 text-xs" style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}>
+          <p
+            className="flex items-center gap-3 text-xs"
+            style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}
+          >
             <span>Updated 14:32</span>
-            <button type="button" onClick={refresh} className="min-h-11 underline" style={{ color: t.accent }}>
+            <button
+              type="button"
+              onClick={refresh}
+              className="min-h-11 underline"
+              style={{ color: t.accent }}
+            >
               Refresh
             </button>
           </p>
@@ -339,26 +559,59 @@ export default function Screen() {
             <div aria-busy="true" className="space-y-px">
               <p className="sr-only">Loading the timeline.</p>
               {[0, 1, 2].map((i) => (
-                <div key={i} className="grid gap-x-6 border-t py-6 sm:grid-cols-[86px_1fr]" style={{ borderColor: t.hair }}>
-                  <div className="h-3 w-10 animate-pulse rounded-[6px] sm:ml-auto" style={{ backgroundColor: t.raised }} />
-                  <div className="mt-3 space-y-3 sm:mt-0 sm:border-l sm:pl-6" style={{ borderColor: t.hair }}>
-                    <div className="h-8 w-44 animate-pulse rounded-[6px]" style={{ backgroundColor: t.raised }} />
-                    <div className="h-4 w-full animate-pulse rounded-[6px]" style={{ backgroundColor: t.surface }} />
-                    <div className="h-4 w-2/3 animate-pulse rounded-[6px]" style={{ backgroundColor: t.surface }} />
+                <div
+                  key={i}
+                  className="grid gap-x-6 border-t py-6 sm:grid-cols-[86px_1fr]"
+                  style={{ borderColor: t.hair }}
+                >
+                  <div
+                    className="h-3 w-10 animate-pulse rounded-[6px] sm:ml-auto"
+                    style={{ backgroundColor: t.raised }}
+                  />
+                  <div
+                    className="mt-3 space-y-3 sm:mt-0 sm:border-l sm:pl-6"
+                    style={{ borderColor: t.hair }}
+                  >
+                    <div
+                      className="h-8 w-44 animate-pulse rounded-[6px]"
+                      style={{ backgroundColor: t.raised }}
+                    />
+                    <div
+                      className="h-4 w-full animate-pulse rounded-[6px]"
+                      style={{ backgroundColor: t.surface }}
+                    />
+                    <div
+                      className="h-4 w-2/3 animate-pulse rounded-[6px]"
+                      style={{ backgroundColor: t.surface }}
+                    />
                   </div>
                 </div>
               ))}
             </div>
           ) : state === "error" ? (
-            <div className="rounded-[6px] border p-6" style={{ borderColor: t.hair, backgroundColor: t.surface }}>
-              <h3 className="flex items-center gap-2 text-lg" style={{ fontFamily: brand.fontHeading }}>
-                <AlertCircle size={16} aria-hidden="true" style={{ color: t.accent }} /> The timeline did not load
+            <div
+              className="rounded-[6px] border p-6"
+              style={{ borderColor: t.hair, backgroundColor: t.surface }}
+            >
+              <h3
+                className="flex items-center gap-2 text-lg"
+                style={{ fontFamily: brand.fontHeading }}
+              >
+                <AlertCircle size={16} aria-hidden="true" style={{ color: t.accent }} /> The
+                timeline did not load
               </h3>
               <p className="mt-2 max-w-[60ch] text-sm leading-relaxed" style={{ color: t.muted }}>
                 The server did not answer in time. Anything you have typed above is still here.
               </p>
-              <Button className="mt-5 min-h-11" onClick={refresh}
-                      style={{ backgroundColor: t.accent, color: brand.backgroundColor, borderRadius: brand.radius }}>
+              <Button
+                className="mt-5 min-h-11"
+                onClick={refresh}
+                style={{
+                  backgroundColor: t.accent,
+                  color: brand.backgroundColor,
+                  borderRadius: brand.radius,
+                }}
+              >
                 Try again
               </Button>
             </div>
@@ -367,27 +620,57 @@ export default function Screen() {
               <Empty
                 title="Your home feed is quiet"
                 description="You are not following anyone who has posted yet. The explore timeline is the fastest way to find people worth reading."
-                action={<Button className="min-h-11" onClick={() => { setTab("explore"); setState("ready"); }}
-                                style={{ backgroundColor: t.accent, color: brand.backgroundColor, borderRadius: brand.radius }}>
-                          Browse explore
-                        </Button>}
+                action={
+                  <Button
+                    className="min-h-11"
+                    onClick={() => {
+                      setTab("explore");
+                      setState("ready");
+                    }}
+                    style={{
+                      backgroundColor: t.accent,
+                      color: brand.backgroundColor,
+                      borderRadius: brand.radius,
+                    }}
+                  >
+                    Browse explore
+                  </Button>
+                }
               />
             ) : (
               <Empty
                 title="Nothing has been posted yet"
                 description="When members start sharing thoughts, the newest ones land here within seconds."
-                action={<Button className="min-h-11" onClick={() => { setState("ready"); if (area.current) area.current.focus(); }}
-                                style={{ backgroundColor: t.accent, color: brand.backgroundColor, borderRadius: brand.radius }}>
-                          Write the first thought
-                        </Button>}
+                action={
+                  <Button
+                    className="min-h-11"
+                    onClick={() => {
+                      setState("ready");
+                      if (area.current) area.current.focus();
+                    }}
+                    style={{
+                      backgroundColor: t.accent,
+                      color: brand.backgroundColor,
+                      borderRadius: brand.radius,
+                    }}
+                  >
+                    Write the first thought
+                  </Button>
+                }
               />
             )
           ) : (
             <>
               <ol className="list-none">
                 {visible.map((p) => (
-                  <PostRow key={p.id} post={p} t={t} isNew={p.id === newId}
-                           onOpen={() => navigate("post-detail")} onReply={onReply} />
+                  <PostRow
+                    key={p.id}
+                    post={p}
+                    t={t}
+                    isNew={p.id === newId}
+                    onOpen={() => navigate("post-detail")}
+                    onReply={onReply}
+                  />
                 ))}
               </ol>
               <div className="border-t pt-6" style={{ borderColor: t.hair }}>
@@ -397,11 +680,16 @@ export default function Screen() {
                       variant="secondary"
                       className="min-h-11 border bg-transparent px-5"
                       style={{ borderColor: t.hair, color: t.text }}
-                      onClick={() => setShown(Object.assign({}, shown, { [tab]: shown[tab] + PAGE }))}
+                      onClick={() =>
+                        setShown(Object.assign({}, shown, { [tab]: shown[tab] + PAGE }))
+                      }
                     >
                       Load older thoughts
                     </Button>
-                    <p className="text-sm" style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}>
+                    <p
+                      className="text-sm"
+                      style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}
+                    >
                       Showing {visible.length} of {all.length}
                     </p>
                   </div>
@@ -415,24 +703,50 @@ export default function Screen() {
           )}
         </section>
 
-        <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 border-t pt-5 text-xs" style={{ borderColor: t.hair, color: t.muted }}>
+        <div
+          className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 border-t pt-5 text-xs"
+          style={{ borderColor: t.hair, color: t.muted }}
+        >
           <span className="uppercase tracking-[0.16em]">Preview</span>
           <span className="flex items-center gap-1">
             {["ready", "loading", "empty", "error"].map((s) => (
-              <button key={s} type="button" onClick={() => { clearTimeout(timer.current); setState(s); }}
-                      aria-pressed={state === s}
-                      className="min-h-11 rounded-[6px] px-3"
-                      style={{ color: state === s ? t.accent : t.muted, backgroundColor: state === s ? t.surface : "transparent" }}>
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  clearTimeout(timer.current);
+                  setState(s);
+                }}
+                aria-pressed={state === s}
+                className="min-h-11 rounded-[6px] px-3"
+                style={{
+                  color: state === s ? t.accent : t.muted,
+                  backgroundColor: state === s ? t.surface : "transparent",
+                }}
+              >
                 {s}
               </button>
             ))}
           </span>
           <span className="flex items-center gap-1">
-            {[{ k: true, l: "Member" }, { k: false, l: "Visitor" }].map((o) => (
-              <button key={o.l} type="button" onClick={() => { setMember(o.k); setPrompt(null); }}
-                      aria-pressed={member === o.k}
-                      className="min-h-11 rounded-[6px] px-3"
-                      style={{ color: member === o.k ? t.accent : t.muted, backgroundColor: member === o.k ? t.surface : "transparent" }}>
+            {[
+              { k: true, l: "Member" },
+              { k: false, l: "Visitor" },
+            ].map((o) => (
+              <button
+                key={o.l}
+                type="button"
+                onClick={() => {
+                  setMember(o.k);
+                  setPrompt(null);
+                }}
+                aria-pressed={member === o.k}
+                className="min-h-11 rounded-[6px] px-3"
+                style={{
+                  color: member === o.k ? t.accent : t.muted,
+                  backgroundColor: member === o.k ? t.surface : "transparent",
+                }}
+              >
                 {o.l}
               </button>
             ))}

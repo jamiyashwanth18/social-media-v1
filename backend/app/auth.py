@@ -5,19 +5,21 @@ smoke check have a real login from the first commit. The frontend and the API ar
 different origins once deployed, so the token travels in the response body and comes back
 as `Authorization: Bearer <token>`, never as a cookie.
 
-JWT_SECRET_KEY signs the tokens. Without it (local runs, tests) a random key is made per
-process, so tokens stop working on restart: fine anywhere except a deployed app, where the
-platform always sets it.
+Sessions, not a signed token: POST /auth/login and POST /auth/register (routers/auth.py)
+each create a row in `sessions` and hand back a random token; only its SHA-256 hash is
+stored (`token_hash`), so a leaked database row cannot be replayed. GET /auth/me looks the
+token's hash up, refuses it when it is revoked, past its absolute lifetime, or idle for
+longer than IDLE_TIMEOUT, and otherwise slides the idle window forward (US-001's "validates
+session and idle expiry").
 """
 
-import os
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import uuid4
 
 import bcrypt
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -25,14 +27,15 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.models import User
+from app.errors import NOT_SIGNED_IN
+from app.models import User, UserSession
+from app.schemas import MemberRead
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
-TOKEN_LIFETIME = timedelta(hours=12)
+SESSION_LIFETIME = timedelta(hours=12)
+IDLE_TIMEOUT = timedelta(minutes=30)
 
-_ALGORITHM = "HS256"
-_SECRET = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32)
 _bearer = HTTPBearer(auto_error=False)
 # The users table may come from the approved data model, so its key is read, not assumed:
 # an integer key is made by the database, a text key here.
@@ -53,10 +56,11 @@ class LoginResponse(ApiModel):
     token: str
 
 
-class CurrentUser(ApiModel):
-    id: str
-    email: str
-    role: str
+def _now() -> datetime:
+    """Naive UTC: every timestamp in `sessions` is stored and compared this way, so it
+    reads back the same under SQLite (local runs) and PostgreSQL (tests, deployments).
+    """
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def hash_password(password: str) -> str:
@@ -70,16 +74,43 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def find_user(session: Session, email: str) -> User | None:
     return session.scalars(select(User).where(User.email == email)).first()
 
 
-def ensure_user(session: Session, *, email: str, password: str, role: str) -> bool:
-    """Create the user unless one with this email exists. True when it was created."""
+def find_user_by_username(session: Session, username: str) -> User | None:
+    return session.scalars(select(User).where(User.username == username)).first()
+
+
+def ensure_user(
+    session: Session,
+    *,
+    email: str,
+    password: str,
+    role: str,
+    username: str | None = None,
+    display_name: str | None = None,
+    bio: str = "",
+) -> bool:
+    """Create the user unless one with this email exists. True when it was created.
+
+    The scaffold's seed script (app/seed.py) and test kit (tests/conftest.py) call this
+    with only an email, a password and a role, so `username` and `display_name` fall back
+    to the email's local part: good enough for a user nobody registered through the form,
+    and still unique because the email they are derived from is.
+    """
     if find_user(session, email) is not None:
         return False
+    local_part = email.split("@", 1)[0]
     values: dict[str, Any] = {
         "email": email,
+        "username": username or local_part,
+        "display_name": display_name or local_part,
+        "bio": bio,
         "password_hash": hash_password(password),
         "role": role,
     }
@@ -90,21 +121,28 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
     return True
 
 
-def issue_token(user: User) -> str:
-    now = datetime.now(UTC)
-    claims = {
-        "sub": str(getattr(user, _KEY)),
-        "role": user.role,
-        "iat": now,
-        "exp": now + TOKEN_LIFETIME,
-    }
-    return jwt.encode(claims, _SECRET, algorithm=_ALGORITHM)
+def issue_session(session: Session, user: User) -> str:
+    """Create a session row for `user` and return the raw token (only its hash is kept)."""
+    token = secrets.token_urlsafe(32)
+    now = _now()
+    session.add(
+        UserSession(
+            id=str(uuid4()),
+            user_id=getattr(user, _KEY),
+            token_hash=_hash_token(token),
+            created_at=now,
+            last_active_at=now,
+            expires_at=now + SESSION_LIFETIME,
+        )
+    )
+    session.flush()
+    return token
 
 
 def _refused() -> HTTPException:
     return HTTPException(
-        status.HTTP_401_UNAUTHORIZED,
-        "Sign in first.",
+        NOT_SIGNED_IN.status_code,
+        NOT_SIGNED_IN.detail,
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -113,17 +151,30 @@ def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Refuses a token with no matching session, a revoked one, one past its absolute
+    lifetime, or one idle for longer than IDLE_TIMEOUT; otherwise slides the idle window
+    forward and commits that, so the next call sees it too.
+    """
     if credentials is None:
         raise _refused()
-    try:
-        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
-        key = _KEY_COLUMN.type.python_type(claims["sub"])
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
-    user = session.get(User, key)
+    record = session.scalars(
+        select(UserSession).where(UserSession.token_hash == _hash_token(credentials.credentials))
+    ).first()
+    now = _now()
+    if (
+        record is None
+        or record.revoked_at is not None
+        or record.expires_at < now
+        or record.last_active_at + IDLE_TIMEOUT < now
+    ):
+        raise _refused()
+    record.last_active_at = now
+    user = session.get(User, record.user_id)
     if user is None:
         raise _refused()
+    session.commit()
     return user
 
 
@@ -132,9 +183,11 @@ def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> L
     user = find_user(session, body.email.strip())
     if user is None or not verify_password(body.password, user.password_hash or ""):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+    token = issue_session(session, user)
+    session.commit()
+    return LoginResponse(token=token)
 
 
-@router.get("/me")
-def me(user: Annotated[User, Depends(current_user)]) -> CurrentUser:
-    return CurrentUser(id=str(getattr(user, _KEY)), email=user.email, role=user.role)
+@router.get("/me", responses={NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail}})
+def me(user: Annotated[User, Depends(current_user)]) -> MemberRead:
+    return MemberRead.model_validate(user)

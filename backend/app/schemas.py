@@ -5,6 +5,8 @@ generated route returns until it has been implemented. Every model is an ApiMode
 so its JSON uses camelCase names (app/api_model.py).
 """
 
+from pydantic import EmailStr, Field, field_validator
+
 from app.api_model import ApiModel
 
 
@@ -21,12 +23,52 @@ class StubResponse(ApiModel):
     detail: str = "Scaffolded from the approved API spec; no behaviour yet."
 
 
-class UserCreate(ApiModel):
-    email: str
-    role: str
+class RegisterRequest(ApiModel):
+    """What a visitor submits to create an account (US-001, AC-001)."""
+
+    email: EmailStr
+    username: str = Field(min_length=1, max_length=50)
+    display_name: str = Field(min_length=1, max_length=100)
+    bio: str = Field(min_length=1, max_length=280)
+    password: str = Field(min_length=1)
+
+    @field_validator("password")
+    @classmethod
+    def _minimum_strength(cls, value: str) -> str:
+        """NFR-002: at least 8 characters, with a letter and a digit.
+
+        Enforced here, on the request model, so a weak password never reaches a
+        handler: FastAPI rejects it with a 422 that names the `password` field,
+        before any route body runs (AC-003).
+        """
+        if (
+            len(value) < 8
+            or not any(c.isalpha() for c in value)
+            or not any(c.isdigit() for c in value)
+        ):
+            raise ValueError(
+                "Password must be at least 8 characters and include a letter and a digit."
+            )
+        return value
 
 
-class UserRead(ApiModel):
+class MemberRead(ApiModel):
+    """A signed-in member, returned by registration and by GET /auth/me.
+
+    Never includes the password or its hash: NFR-001 keeps it out of every response,
+    not only out of plain text.
+    """
+
     id: str
     email: str
+    username: str
+    display_name: str
+    bio: str
     role: str
+
+
+class RegisterResponse(ApiModel):
+    """201 body of POST /auth/register: the new member, already signed in."""
+
+    token: str
+    user: MemberRead
