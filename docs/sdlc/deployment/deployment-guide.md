@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| Frontend Host (SPA origin) | React static site served from S3 behind CloudFront | Static build (Vite), served as static assets | CDN edge caching | dev |
+| API Service (API origin) | FastAPI on AWS (ECS Fargate or EC2 behind an Application Load Balancer) | Python 3.12 with Uvicorn | 1 task in dev, horizontally scalable | dev |
+| Database | Amazon RDS for PostgreSQL 16 | PostgreSQL 16 | Single instance (db.t-class) in dev, automated backups | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_Frontend_Host__SPA_origin_["Frontend Host (SPA origin)<br/>React static site served from S3 behind CloudFront"]
+  n_API_Service__API_origin_["API Service (API origin)<br/>FastAPI on AWS (ECS Fargate or EC2 behind an Application Load Balancer)"]
+  n_Database["Database<br/>Amazon RDS for PostgreSQL 16"]
+  n_Frontend_Host__SPA_origin_ -->|"HTTPS"| n_API_Service__API_origin_
+  n_API_Service__API_origin_ -->|"TLS (PostgreSQL wire protocol)"| n_Database
+```
 <!-- sdlc:auto:end topology -->
