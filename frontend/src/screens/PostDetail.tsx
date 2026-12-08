@@ -8,10 +8,10 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Textarea, Label, Badge, Avatar, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { Plus, Check, Bell, Trash, Edit, ArrowLeft, AlertCircle, CheckCircle, MoreHorizontal } = Icons;
+
+const { Plus, Check, Bell, Trash, Edit, ArrowLeft, AlertCircle, CheckCircle, MoreHorizontal } =
+  Icons;
 
 const LIMIT = 500;
 
@@ -27,12 +27,53 @@ const POST = {
 const VIEWER = { name: "Maren Søholt", username: "maren" };
 
 const INITIAL_REPLIES = [
-  { id: "r_9012", name: "Linnea Ohlsson", username: "linneao", when: "6 Dec, 10:02", content: "“With the mess taken out” is doing a lot of work in that sentence. My drafts are mostly mess and a deadline." },
-  { id: "r_9015", name: "Marcus Bell", username: "mbell", when: "6 Dec, 11:48", content: "The third version is always the one I should have written first. Never the first one, though. That one has to exist." },
-  { id: "r_9021", name: "Maren Søholt", username: "maren", when: "7 Dec, 08:20", content: "Keeping this for the next time I argue with an opening paragraph at midnight." },
-  { id: "r_9028", name: "Ife Adeyemi", username: "ifeadeyemi", when: "7 Dec, 19:35", content: "Do you keep the earlier versions? I delete mine and then want them back a week later, every time." },
-  { id: "r_9033", name: "Søren Vestergaard", username: "sorenv", when: "8 Dec, 07:11", content: "I keep all of them in one file. The week-later regret is real and I have stopped fighting it." },
-  { id: "r_9040", name: "Jonas Krall", username: "jkrall", when: "8 Dec, 09:26", content: "Counterpoint: the first draft has the energy and the third one has the grammar. Some days I would take the energy." },
+  {
+    id: "r_9012",
+    name: "Linnea Ohlsson",
+    username: "linneao",
+    when: "6 Dec, 10:02",
+    content:
+      "“With the mess taken out” is doing a lot of work in that sentence. My drafts are mostly mess and a deadline.",
+  },
+  {
+    id: "r_9015",
+    name: "Marcus Bell",
+    username: "mbell",
+    when: "6 Dec, 11:48",
+    content:
+      "The third version is always the one I should have written first. Never the first one, though. That one has to exist.",
+  },
+  {
+    id: "r_9021",
+    name: "Maren Søholt",
+    username: "maren",
+    when: "7 Dec, 08:20",
+    content: "Keeping this for the next time I argue with an opening paragraph at midnight.",
+  },
+  {
+    id: "r_9028",
+    name: "Ife Adeyemi",
+    username: "ifeadeyemi",
+    when: "7 Dec, 19:35",
+    content:
+      "Do you keep the earlier versions? I delete mine and then want them back a week later, every time.",
+  },
+  {
+    id: "r_9033",
+    name: "Søren Vestergaard",
+    username: "sorenv",
+    when: "8 Dec, 07:11",
+    content:
+      "I keep all of them in one file. The week-later regret is real and I have stopped fighting it.",
+  },
+  {
+    id: "r_9040",
+    name: "Jonas Krall",
+    username: "jkrall",
+    when: "8 Dec, 09:26",
+    content:
+      "Counterpoint: the first draft has the energy and the third one has the grammar. Some days I would take the energy.",
+  },
 ];
 
 const MODES = [
@@ -47,9 +88,20 @@ const REPORT_FIELDS = [
     label: "Why are you reporting this post?",
     type: "select",
     required: true,
-    options: ["Spam or a scam", "Harassment of a member", "Hate speech", "Threat or self-harm", "Something else"],
+    options: [
+      "Spam or a scam",
+      "Harassment of a member",
+      "Hate speech",
+      "Threat or self-harm",
+      "Something else",
+    ],
   },
-  { key: "detail", label: "Anything the moderator should know (optional)", type: "textarea", placeholder: "Add context in a sentence or two" },
+  {
+    key: "detail",
+    label: "Anything the moderator should know (optional)",
+    type: "textarea",
+    placeholder: "Add context in a sentence or two",
+  },
 ];
 
 const tint = (hex, alpha) => {
@@ -102,7 +154,10 @@ export default function Screen() {
     e.preventDefault();
     const text = draft.trim();
     if (!text) return setEditError("A post needs some text. Write a thought, then save it.");
-    if (text.length > LIMIT) return setEditError(`You are ${text.length - LIMIT} characters over the ${LIMIT} limit. Trim it, then save.`);
+    if (text.length > LIMIT)
+      return setEditError(
+        `You are ${text.length - LIMIT} characters over the ${LIMIT} limit. Trim it, then save.`,
+      );
     setContent(text);
     setIsEdited(true);
     setEditing(false);
@@ -113,9 +168,22 @@ export default function Screen() {
     e.preventDefault();
     const text = reply.trim();
     if (!text) return setReplyError("Write something before you post the reply.");
-    if (text.length > LIMIT) return setReplyError(`Your reply is ${text.length - LIMIT} characters over the ${LIMIT} limit.`);
+    if (text.length > LIMIT)
+      return setReplyError(
+        `Your reply is ${text.length - LIMIT} characters over the ${LIMIT} limit.`,
+      );
     const who = isAuthor ? POST.author : VIEWER;
-    setReplies([...replies, { id: "r_" + Date.now(), name: who.name, username: who.username, when: "Just now", content: text, fresh: true }]);
+    setReplies([
+      ...replies,
+      {
+        id: "r_" + Date.now(),
+        name: who.name,
+        username: who.username,
+        when: "Just now",
+        content: text,
+        fresh: true,
+      },
+    ]);
     setReply("");
     setReplyError("");
   };
@@ -128,49 +196,88 @@ export default function Screen() {
 @media (prefers-reduced-motion:reduce){.velvet-in{animation:none}}`;
 
   const Label2 = ({ children }) => (
-    <span className="text-[11px] uppercase tracking-[0.16em]" style={{ color: brand.neutralColor }}>{children}</span>
+    <span className="text-[11px] uppercase tracking-[0.16em]" style={{ color: brand.neutralColor }}>
+      {children}
+    </span>
   );
 
   const Counter = ({ value }) => {
     const left = LIMIT - value.length;
     return (
-      <span className="text-xs" style={{ fontVariantNumeric: "tabular-nums", color: left < 0 ? brand.primaryColor : brand.neutralColor }}>
+      <span
+        className="text-xs"
+        style={{
+          fontVariantNumeric: "tabular-nums",
+          color: left < 0 ? brand.primaryColor : brand.neutralColor,
+        }}
+      >
         {left < 0 ? `${-left} over the limit` : `${left} characters left`}
       </span>
     );
   };
 
   const Notice = ({ children }) => (
-    <p className="velvet-in mt-3 flex items-start gap-2 border-l px-3 py-2 text-sm" style={{ borderColor: brand.accentColor, backgroundColor: accentSoft, color: brand.primaryColor }}>
+    <p
+      className="velvet-in mt-3 flex items-start gap-2 border-l px-3 py-2 text-sm"
+      style={{
+        borderColor: brand.accentColor,
+        backgroundColor: accentSoft,
+        color: brand.primaryColor,
+      }}
+    >
       <AlertCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>
   );
 
-  const panel = { backgroundColor: surface, border: `1px solid ${line}`, borderRadius: brand.radius };
+  const panel = {
+    backgroundColor: surface,
+    border: `1px solid ${line}`,
+    borderRadius: brand.radius,
+  };
 
   return (
-    <div className="velvet min-h-full" style={{ backgroundColor: brand.backgroundColor, color: brand.primaryColor, fontFamily: brand.fontBody }}>
+    <div
+      className="velvet min-h-full"
+      style={{
+        backgroundColor: brand.backgroundColor,
+        color: brand.primaryColor,
+        fontFamily: brand.fontBody,
+      }}
+    >
       <style>{css}</style>
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-8 md:py-12">
-        <Button variant="ghost" onClick={() => navigate("feed")} className="gap-2 px-2 py-2 text-sm" style={{ color: brand.neutralColor }}>
+        <Button
+          variant="ghost"
+          onClick={() => navigate("feed")}
+          className="gap-2 px-2 py-2 text-sm"
+          style={{ color: brand.neutralColor }}
+        >
           <ArrowLeft size={15} aria-hidden="true" /> Back to explore
         </Button>
 
         <header className="mt-5 flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
-            <h1 className="text-[30px] leading-tight md:text-[34px]" style={{ fontFamily: brand.fontHeading }}>
+            <h1
+              className="text-[30px] leading-tight md:text-[34px]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               Post by {POST.author.name}
             </h1>
             <p className="mt-2 text-sm" style={{ color: brand.neutralColor }}>
-              <button className="underline underline-offset-4" onClick={() => navigate("profile")}>@{POST.author.username}</button>
+              <button className="underline underline-offset-4" onClick={() => navigate("profile")}>
+                @{POST.author.username}
+              </button>
               <span>, {POST.created_at}</span>
               {isEdited ? <Badge className="ml-3 align-middle">Edited</Badge> : null}
             </p>
           </div>
           <div role="group" aria-label="Preview this page as" className="flex items-center gap-2">
             <Label2>Preview as</Label2>
-            <div className="flex overflow-hidden" style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}>
+            <div
+              className="flex overflow-hidden"
+              style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}
+            >
               {MODES.map((m) => (
                 <button
                   key={m.key}
@@ -182,7 +289,9 @@ export default function Screen() {
                     color: mode === m.key ? brand.primaryColor : brand.neutralColor,
                   }}
                 >
-                  {mode === m.key ? <Check size={12} aria-hidden="true" className="mr-1 inline align-[-1px]" /> : null}
+                  {mode === m.key ? (
+                    <Check size={12} aria-hidden="true" className="mr-1 inline align-[-1px]" />
+                  ) : null}
                   {m.label}
                 </button>
               ))}
@@ -196,7 +305,14 @@ export default function Screen() {
           <Empty
             title="You deleted this post"
             description="It is gone from your profile, from the home feeds of everyone who follows you, and from explore. The six replies went with it."
-            action={<Button onClick={() => navigate("feed")} style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Back to explore</Button>}
+            action={
+              <Button
+                onClick={() => navigate("feed")}
+                style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+              >
+                Back to explore
+              </Button>
+            }
           />
         ) : (
           <>
@@ -205,25 +321,59 @@ export default function Screen() {
                 <div className="flex items-center gap-3">
                   <Avatar name={POST.author.name} />
                   <div>
-                    <button className="block text-left text-[15px]" onClick={() => navigate("profile")} style={{ fontFamily: brand.fontHeading }}>
+                    <button
+                      className="block text-left text-[15px]"
+                      onClick={() => navigate("profile")}
+                      style={{ fontFamily: brand.fontHeading }}
+                    >
                       {POST.author.name}
                     </button>
-                    <span className="text-xs" style={{ color: brand.neutralColor }}>@{POST.author.username}, {POST.relative}</span>
+                    <span className="text-xs" style={{ color: brand.neutralColor }}>
+                      @{POST.author.username}, {POST.relative}
+                    </span>
                   </div>
                 </div>
 
-                <div className="relative" onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}>
-                  <Button variant="ghost" aria-label="Post actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="px-2 py-2">
+                <div
+                  className="relative"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setMenuOpen(false);
+                  }}
+                >
+                  <Button
+                    variant="ghost"
+                    aria-label="Post actions"
+                    aria-expanded={menuOpen}
+                    onClick={() => setMenuOpen(!menuOpen)}
+                    className="px-2 py-2"
+                  >
                     <MoreHorizontal size={18} aria-hidden="true" />
                   </Button>
                   {menuOpen ? (
-                    <div className="velvet-in absolute right-0 z-10 mt-1 w-64 p-1 shadow-lg" style={{ ...panel, backgroundColor: brand.backgroundColor }}>
+                    <div
+                      className="velvet-in absolute right-0 z-10 mt-1 w-64 p-1 shadow-lg"
+                      style={{ ...panel, backgroundColor: brand.backgroundColor }}
+                    >
                       {isAuthor ? (
                         <>
-                          <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5" onClick={() => { setMenuOpen(false); setDraft(content); setEditError(""); setEditing(true); }}>
+                          <button
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setDraft(content);
+                              setEditError("");
+                              setEditing(true);
+                            }}
+                          >
                             <Edit size={15} aria-hidden="true" /> Edit this post
                           </button>
-                          <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5" onClick={() => { setMenuOpen(false); setConfirmPost(true); }}>
+                          <button
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setConfirmPost(true);
+                            }}
+                          >
                             <Trash size={15} aria-hidden="true" /> Delete this post
                           </button>
                         </>
@@ -233,10 +383,20 @@ export default function Screen() {
                         </p>
                       ) : (
                         <>
-                          <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5" onClick={() => { setMenuOpen(false); isVisitor ? askSignIn("report this post") : setReporting(true); }}>
+                          <button
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm velvet-row hover:bg-white/5"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              if (isVisitor) askSignIn("report this post");
+                              else setReporting(true);
+                            }}
+                          >
                             <AlertCircle size={15} aria-hidden="true" /> Report this post
                           </button>
-                          <p className="px-3 pb-2 pt-1 text-xs" style={{ color: brand.neutralColor }}>
+                          <p
+                            className="px-3 pb-2 pt-1 text-xs"
+                            style={{ color: brand.neutralColor }}
+                          >
                             Only @{POST.author.username} can edit or delete it.
                           </p>
                         </>
@@ -255,67 +415,168 @@ export default function Screen() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     className="mt-2 w-full"
-                    style={{ backgroundColor: brand.backgroundColor, border: `1px solid ${line}`, color: brand.primaryColor, borderRadius: brand.radius }}
+                    style={{
+                      backgroundColor: brand.backgroundColor,
+                      border: `1px solid ${line}`,
+                      color: brand.primaryColor,
+                      borderRadius: brand.radius,
+                    }}
                   />
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                     <Counter value={draft} />
                     <span className="flex gap-2">
-                      <Button type="button" variant="secondary" onClick={() => { setEditing(false); setEditError(""); }} style={{ border: `1px solid ${line}`, color: brand.primaryColor, backgroundColor: "transparent" }}>Cancel</Button>
-                      <Button type="submit" style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Save changes</Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditing(false);
+                          setEditError("");
+                        }}
+                        style={{
+                          border: `1px solid ${line}`,
+                          color: brand.primaryColor,
+                          backgroundColor: "transparent",
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                      >
+                        Save changes
+                      </Button>
                     </span>
                   </div>
                   {editError ? <Notice>{editError}</Notice> : null}
                 </form>
               ) : (
-                <blockquote className="mt-6 border-l pl-5 md:pl-6" style={{ borderColor: brand.accentColor }}>
-                  <p className="text-[21px] leading-[1.55] md:text-[23px]" style={{ fontFamily: brand.fontHeading }}>{content}</p>
+                <blockquote
+                  className="mt-6 border-l pl-5 md:pl-6"
+                  style={{ borderColor: brand.accentColor }}
+                >
+                  <p
+                    className="text-[21px] leading-[1.55] md:text-[23px]"
+                    style={{ fontFamily: brand.fontHeading }}
+                  >
+                    {content}
+                  </p>
                 </blockquote>
               )}
 
               {confirmPost ? (
-                <div role="alertdialog" aria-label="Confirm deleting this post" className="velvet-in mt-6 flex flex-wrap items-center justify-between gap-3 p-4" style={{ border: `1px solid ${brand.accentColor}`, borderRadius: brand.radius }}>
-                  <p className="text-sm">Delete this post and its replies? It cannot be brought back.</p>
+                <div
+                  role="alertdialog"
+                  aria-label="Confirm deleting this post"
+                  className="velvet-in mt-6 flex flex-wrap items-center justify-between gap-3 p-4"
+                  style={{ border: `1px solid ${brand.accentColor}`, borderRadius: brand.radius }}
+                >
+                  <p className="text-sm">
+                    Delete this post and its replies? It cannot be brought back.
+                  </p>
                   <span className="flex gap-2">
-                    <Button variant="secondary" onClick={() => setConfirmPost(false)} style={{ border: `1px solid ${line}`, color: brand.primaryColor, backgroundColor: "transparent" }}>Keep the post</Button>
-                    <Button onClick={() => { setConfirmPost(false); setDeleted(true); }} style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Delete post</Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setConfirmPost(false)}
+                      style={{
+                        border: `1px solid ${line}`,
+                        color: brand.primaryColor,
+                        backgroundColor: "transparent",
+                      }}
+                    >
+                      Keep the post
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setConfirmPost(false);
+                        setDeleted(true);
+                      }}
+                      style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                    >
+                      Delete post
+                    </Button>
                   </span>
                 </div>
               ) : null}
 
-              <div className="mt-7 flex flex-wrap items-center gap-5" style={{ fontVariantNumeric: "tabular-nums" }}>
+              <div
+                className="mt-7 flex flex-wrap items-center gap-5"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
                 <Button
                   variant={liked ? "secondary" : "ghost"}
-                  onClick={() => { if (isVisitor) return askSignIn("like this post"); setLiked(!liked); setLikes(likes + (liked ? -1 : 1)); }}
+                  onClick={() => {
+                    if (isVisitor) return askSignIn("like this post");
+                    setLiked(!liked);
+                    setLikes(likes + (liked ? -1 : 1));
+                  }}
                   aria-pressed={!isVisitor && liked}
                   className="gap-2"
-                  style={{ border: `1px solid ${liked ? brand.accentColor : line}`, backgroundColor: liked ? accentSoft : "transparent", color: brand.primaryColor }}
+                  style={{
+                    border: `1px solid ${liked ? brand.accentColor : line}`,
+                    backgroundColor: liked ? accentSoft : "transparent",
+                    color: brand.primaryColor,
+                  }}
                 >
-                  {liked ? <CheckCircle size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+                  {liked ? (
+                    <CheckCircle size={15} aria-hidden="true" />
+                  ) : (
+                    <Plus size={15} aria-hidden="true" />
+                  )}
                   {liked ? "Liked" : "Like"}
                 </Button>
                 <p className="text-sm" style={{ color: brand.neutralColor }}>
-                  <span className="text-base" style={{ color: brand.accentColor }}>{likes}</span> likes
+                  <span className="text-base" style={{ color: brand.accentColor }}>
+                    {likes}
+                  </span>{" "}
+                  likes
                 </p>
                 <p className="text-sm" style={{ color: brand.neutralColor }}>
-                  <span className="text-base" style={{ color: brand.accentColor }}>{replies.length}</span> replies
+                  <span className="text-base" style={{ color: brand.accentColor }}>
+                    {replies.length}
+                  </span>{" "}
+                  replies
                 </p>
               </div>
 
               {prompt ? (
-                <div className="velvet-in mt-6 flex flex-wrap items-center justify-between gap-3 p-4" style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}>
-                  <p className="text-sm">Reading is open to everyone. To {prompt} you need an account.</p>
+                <div
+                  className="velvet-in mt-6 flex flex-wrap items-center justify-between gap-3 p-4"
+                  style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}
+                >
+                  <p className="text-sm">
+                    Reading is open to everyone. To {prompt} you need an account.
+                  </p>
                   <span className="flex gap-2">
-                    <Button variant="ghost" onClick={() => setPrompt("")} style={{ color: brand.neutralColor }}>Keep reading</Button>
-                    <Button onClick={() => navigate("sign-in")} style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Sign in or join</Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => setPrompt("")}
+                      style={{ color: brand.neutralColor }}
+                    >
+                      Keep reading
+                    </Button>
+                    <Button
+                      onClick={() => navigate("sign-in")}
+                      style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                    >
+                      Sign in or join
+                    </Button>
                   </span>
                 </div>
               ) : null}
 
               {reporting && !isVisitor ? (
-                <section className="velvet-in mt-6 p-5" style={{ border: `1px solid ${line}`, borderRadius: brand.radius }} aria-label="Report this post">
-                  <h2 className="text-lg" style={{ fontFamily: brand.fontHeading }}>Report this post</h2>
+                <section
+                  className="velvet-in mt-6 p-5"
+                  style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}
+                  aria-label="Report this post"
+                >
+                  <h2 className="text-lg" style={{ fontFamily: brand.fontHeading }}>
+                    Report this post
+                  </h2>
                   <p className="mt-1 text-sm" style={{ color: brand.neutralColor }}>
-                    Your report goes to the moderators with your username attached. {POST.author.name} is not told who reported.
+                    Your report goes to the moderators with your username attached.{" "}
+                    {POST.author.name} is not told who reported.
                   </p>
                   <div className="mt-4">
                     <DataForm
@@ -326,7 +587,13 @@ export default function Screen() {
                     />
                   </div>
                   <div className="mt-3">
-                    <Button variant="ghost" onClick={() => setReporting(false)} style={{ color: brand.neutralColor }}>Close</Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => setReporting(false)}
+                      style={{ color: brand.neutralColor }}
+                    >
+                      Close
+                    </Button>
                   </div>
                 </section>
               ) : null}
@@ -334,14 +601,27 @@ export default function Screen() {
 
             <section className="mt-10" aria-label="Replies">
               <div className="flex items-baseline justify-between gap-4">
-                <h2 className="text-[22px]" style={{ fontFamily: brand.fontHeading }}>Replies</h2>
+                <h2 className="text-[22px]" style={{ fontFamily: brand.fontHeading }}>
+                  Replies
+                </h2>
                 <Label2>{replies.length} in this thread</Label2>
               </div>
 
               {isVisitor ? (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 p-5" style={panel}>
-                  <p className="text-sm" style={{ color: brand.neutralColor }}>You are reading as a visitor. Members can reply in plain text, up to {LIMIT} characters.</p>
-                  <Button onClick={() => navigate("sign-in")} style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Sign in to reply</Button>
+                <div
+                  className="mt-5 flex flex-wrap items-center justify-between gap-3 p-5"
+                  style={panel}
+                >
+                  <p className="text-sm" style={{ color: brand.neutralColor }}>
+                    You are reading as a visitor. Members can reply in plain text, up to {LIMIT}{" "}
+                    characters.
+                  </p>
+                  <Button
+                    onClick={() => navigate("sign-in")}
+                    style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                  >
+                    Sign in to reply
+                  </Button>
                 </div>
               ) : (
                 <form onSubmit={sendReply} className="mt-5 p-5" style={panel}>
@@ -353,11 +633,21 @@ export default function Screen() {
                     onChange={(e) => setReply(e.target.value)}
                     placeholder="Say what you think, in plain text"
                     className="mt-2 w-full"
-                    style={{ backgroundColor: brand.backgroundColor, border: `1px solid ${line}`, color: brand.primaryColor, borderRadius: brand.radius }}
+                    style={{
+                      backgroundColor: brand.backgroundColor,
+                      border: `1px solid ${line}`,
+                      color: brand.primaryColor,
+                      borderRadius: brand.radius,
+                    }}
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <Counter value={reply} />
-                    <Button type="submit" style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Post reply</Button>
+                    <Button
+                      type="submit"
+                      style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                    >
+                      Post reply
+                    </Button>
                   </div>
                   {replyError ? <Notice>{replyError}</Notice> : null}
                 </form>
@@ -367,7 +657,11 @@ export default function Screen() {
                 <div className="mt-6">
                   <Empty
                     title="No replies yet"
-                    description={isVisitor ? "Nobody has answered this thought. Sign in and yours would be the first." : "Nobody has answered this thought yet. Yours would be the first one under it."}
+                    description={
+                      isVisitor
+                        ? "Nobody has answered this thought. Sign in and yours would be the first."
+                        : "Nobody has answered this thought yet. Yours would be the first one under it."
+                    }
                   />
                 </div>
               ) : (
@@ -375,27 +669,75 @@ export default function Screen() {
                   {replies.map((r, i) => {
                     const mine = me && r.username === me;
                     return (
-                      <li key={r.id} className={"py-5 " + (r.fresh ? "velvet-in " : "")} style={i ? { borderTop: `1px solid ${line}` } : undefined}>
+                      <li
+                        key={r.id}
+                        className={"py-5 " + (r.fresh ? "velvet-in " : "")}
+                        style={i ? { borderTop: `1px solid ${line}` } : undefined}
+                      >
                         <div className="flex items-start gap-3">
                           <Avatar name={r.name} />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-baseline gap-x-2">
-                              <button className="text-[15px]" style={{ fontFamily: brand.fontHeading }} onClick={() => navigate("profile")}>{r.name}</button>
-                              <span className="text-xs" style={{ color: brand.neutralColor }}>@{r.username}, {r.when}</span>
+                              <button
+                                className="text-[15px]"
+                                style={{ fontFamily: brand.fontHeading }}
+                                onClick={() => navigate("profile")}
+                              >
+                                {r.name}
+                              </button>
+                              <span className="text-xs" style={{ color: brand.neutralColor }}>
+                                @{r.username}, {r.when}
+                              </span>
                               {mine ? <Badge>Your reply</Badge> : null}
                             </div>
                             <p className="mt-2 text-[15px] leading-relaxed">{r.content}</p>
                             {mine && confirmReply !== r.id ? (
-                              <Button variant="ghost" className="mt-2 gap-2 px-2 py-2 text-xs" style={{ color: brand.neutralColor }} onClick={() => setConfirmReply(r.id)}>
+                              <Button
+                                variant="ghost"
+                                className="mt-2 gap-2 px-2 py-2 text-xs"
+                                style={{ color: brand.neutralColor }}
+                                onClick={() => setConfirmReply(r.id)}
+                              >
                                 <Trash size={14} aria-hidden="true" /> Delete reply
                               </Button>
                             ) : null}
                             {confirmReply === r.id ? (
-                              <div role="alertdialog" aria-label="Confirm deleting this reply" className="velvet-in mt-3 flex flex-wrap items-center justify-between gap-3 p-3" style={{ border: `1px solid ${brand.accentColor}`, borderRadius: brand.radius }}>
-                                <p className="text-sm">Delete your reply? It disappears from the thread for everyone.</p>
+                              <div
+                                role="alertdialog"
+                                aria-label="Confirm deleting this reply"
+                                className="velvet-in mt-3 flex flex-wrap items-center justify-between gap-3 p-3"
+                                style={{
+                                  border: `1px solid ${brand.accentColor}`,
+                                  borderRadius: brand.radius,
+                                }}
+                              >
+                                <p className="text-sm">
+                                  Delete your reply? It disappears from the thread for everyone.
+                                </p>
                                 <span className="flex gap-2">
-                                  <Button variant="secondary" onClick={() => setConfirmReply(null)} style={{ border: `1px solid ${line}`, color: brand.primaryColor, backgroundColor: "transparent" }}>Keep it</Button>
-                                  <Button onClick={() => { setReplies(replies.filter((x) => x.id !== r.id)); setConfirmReply(null); }} style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}>Delete reply</Button>
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => setConfirmReply(null)}
+                                    style={{
+                                      border: `1px solid ${line}`,
+                                      color: brand.primaryColor,
+                                      backgroundColor: "transparent",
+                                    }}
+                                  >
+                                    Keep it
+                                  </Button>
+                                  <Button
+                                    onClick={() => {
+                                      setReplies(replies.filter((x) => x.id !== r.id));
+                                      setConfirmReply(null);
+                                    }}
+                                    style={{
+                                      backgroundColor: brand.accentColor,
+                                      color: brand.backgroundColor,
+                                    }}
+                                  >
+                                    Delete reply
+                                  </Button>
                                 </span>
                               </div>
                             ) : null}
@@ -409,7 +751,8 @@ export default function Screen() {
             </section>
 
             <p className="mt-10 text-xs" style={{ color: brand.neutralColor }}>
-              Counts last refreshed 4 minutes ago. Posts and replies here are plain text only, up to {LIMIT} characters.
+              Counts last refreshed 4 minutes ago. Posts and replies here are plain text only, up to{" "}
+              {LIMIT} characters.
             </p>
           </>
         )}
