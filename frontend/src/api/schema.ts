@@ -87,6 +87,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description AC-011, AC-012: the public profile for `username`.
+         */
+        get: operations["get_profile_users__username__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{username}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile Posts
+         * @description AC-011, AC-012: `username`'s posts, newest first, paginated.
+         */
+        get: operations["get_profile_posts_users__username__posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -160,6 +200,53 @@ export interface components {
             bio: string;
             /** Role */
             role: string;
+        };
+        /**
+         * PostRead
+         * @description One post, as it appears in a member's public post list (AC-011).
+         */
+        PostRead: {
+            /** Id */
+            id: string;
+            /** Content */
+            content: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * ProfilePostsResponse
+         * @description Body of GET /users/{username}/posts: the member's posts, paginated (AC-011,
+         *     AC-012).
+         */
+        ProfilePostsResponse: {
+            /** Posts */
+            posts: components["schemas"]["PostRead"][];
+            /** Page */
+            page: number;
+            /** Pagesize */
+            pageSize: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ProfileResponse
+         * @description Body of GET /users/{username}: the public profile (US-004, US-005), visible to a
+         *     signed-in member and a logged-out visitor alike (AC-011, AC-012).
+         */
+        ProfileResponse: {
+            /** Username */
+            username: string;
+            /** Displayname */
+            displayName: string;
+            /** Bio */
+            bio: string;
+            /** Followerscount */
+            followersCount: number;
+            /** Followingcount */
+            followingCount: number;
         };
         /**
          * RegisterRequest
@@ -336,6 +423,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_profile_users__username__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_posts_users__username__posts_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePostsResponse"];
+                };
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

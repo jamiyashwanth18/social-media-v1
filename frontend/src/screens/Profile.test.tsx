@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import Profile from "./Profile";
 
 vi.mock("@/api/client", () => ({
-  api: { POST: vi.fn() },
+  api: { GET: vi.fn(), POST: vi.fn() },
 }));
 
 function renderScreen() {
@@ -17,9 +17,97 @@ function renderScreen() {
   );
 }
 
+const PROFILE = {
+  username: "noorhaddad",
+  displayName: "Noor Haddad",
+  bio: "Night-shift radiographer in Leeds. I keep notes on the quiet hours.",
+  followersCount: 1284,
+  followingCount: 312,
+};
+
+const POSTS = {
+  posts: [
+    { id: "p-2210", content: "Third night in a row.", createdAt: "2026-12-08T04:12:00Z" },
+    {
+      id: "p-2204",
+      content: "A patient told me he had been frightened.",
+      createdAt: "2026-12-06T23:40:00Z",
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  total: 2,
+};
+
+function mockPublicProfile() {
+  vi.mocked(api.GET).mockImplementation(async (path: string) => {
+    if (path === "/users/{username}") return { data: PROFILE, error: undefined };
+    if (path === "/users/{username}/posts") return { data: POSTS, error: undefined };
+    return { data: undefined, error: undefined };
+  });
+}
+
+describe("Profile public profile", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-011] shows the member's username, display name, bio and list of posts", async () => {
+    mockPublicProfile();
+
+    renderScreen();
+
+    expect(await screen.findByText("Noor Haddad")).toBeInTheDocument();
+    expect(screen.getByText("@noorhaddad")).toBeInTheDocument();
+    expect(
+      screen.getByText("Night-shift radiographer in Leeds. I keep notes on the quiet hours."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Third night in a row.")).toBeInTheDocument();
+    expect(screen.getByText("A patient told me he had been frightened.")).toBeInTheDocument();
+    expect(api.GET).toHaveBeenCalledWith("/users/{username}", {
+      params: { path: { username: "noorhaddad" } },
+    });
+    expect(api.GET).toHaveBeenCalledWith("/users/{username}/posts", {
+      params: { path: { username: "noorhaddad" } },
+    });
+  });
+
+  it("[AC-011] shows an error message when the profile fails to load", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: undefined,
+      error: { detail: "No profile exists for this username." },
+    });
+
+    renderScreen();
+
+    expect(
+      await screen.findByText("This profile could not be loaded. Try again shortly."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-012] shows the same public profile information to a logged-out visitor, without signing in", async () => {
+    mockPublicProfile();
+    window.localStorage.removeItem("session_token");
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Signed out" }));
+
+    expect(await screen.findByText("Noor Haddad")).toBeInTheDocument();
+    expect(screen.getByText("@noorhaddad")).toBeInTheDocument();
+    expect(
+      screen.getByText("Night-shift radiographer in Leeds. I keep notes on the quiet hours."),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Third night in a row.")).toBeInTheDocument();
+  });
+});
+
 describe("Profile sign out", () => {
   beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
     vi.mocked(api.POST).mockReset();
+    mockPublicProfile();
     window.localStorage.setItem("session_token", crypto.randomUUID());
   });
 

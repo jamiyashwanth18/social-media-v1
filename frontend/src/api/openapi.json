@@ -148,6 +148,125 @@
         ]
       }
     },
+    "/users/{username}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get Profile",
+        "description": "AC-011, AC-012: the public profile for `username`.",
+        "operationId": "get_profile_users__username__get",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "title": "Username"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{username}/posts": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get Profile Posts",
+        "description": "AC-011, AC-012: `username`'s posts, newest first, paginated.",
+        "operationId": "get_profile_posts_users__username__posts_get",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "title": "Username"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePostsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -268,6 +387,97 @@
         ],
         "title": "MemberRead",
         "description": "A signed-in member, returned by registration and by GET /auth/me.\n\nNever includes the password or its hash: NFR-001 keeps it out of every response,\nnot only out of plain text."
+      },
+      "PostRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content",
+          "createdAt"
+        ],
+        "title": "PostRead",
+        "description": "One post, as it appears in a member's public post list (AC-011)."
+      },
+      "ProfilePostsResponse": {
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostRead"
+            },
+            "type": "array",
+            "title": "Posts"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "ProfilePostsResponse",
+        "description": "Body of GET /users/{username}/posts: the member's posts, paginated (AC-011,\nAC-012)."
+      },
+      "ProfileResponse": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "bio": {
+            "type": "string",
+            "title": "Bio"
+          },
+          "followersCount": {
+            "type": "integer",
+            "title": "Followerscount"
+          },
+          "followingCount": {
+            "type": "integer",
+            "title": "Followingcount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "displayName",
+          "bio",
+          "followersCount",
+          "followingCount"
+        ],
+        "title": "ProfileResponse",
+        "description": "Body of GET /users/{username}: the public profile (US-004, US-005), visible to a\nsigned-in member and a logged-out visitor alike (AC-011, AC-012)."
       },
       "RegisterRequest": {
         "properties": {

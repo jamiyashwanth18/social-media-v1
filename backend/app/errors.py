@@ -37,3 +37,7 @@ INVALID_CREDENTIALS = ApiError(status.HTTP_401_UNAUTHORIZED, "Invalid credential
 # GET /auth/me, POST /auth/logout: no session, or a session token that expired from
 # being idle too long, past its absolute lifetime, or already revoked.
 NOT_SIGNED_IN = ApiError(status.HTTP_401_UNAUTHORIZED, "Sign in first.")
+
+# GET /users/{username}, GET /users/{username}/posts (AC-011): no account exists with
+# this username.
+USER_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No profile exists for this username.")

@@ -32,15 +32,11 @@ const ME = {
   post_count: 3,
 };
 
-const NOOR = {
-  username: "noorhaddad",
-  display_name: "Noor Haddad",
-  bio: "Night-shift radiographer in Leeds. I keep notes on the quiet hours and post the ones that still make sense in daylight.",
-  joined: "August 2024",
-  followers: 1284,
-  following: 312,
-  post_count: 148,
-};
+// AC-011, AC-012: the public profile shown when the preview is not "your profile" is
+// loaded from GET /users/{username} and GET /users/{username}/posts, the same way for a
+// signed-in member and a logged-out visitor. This demo profile's username stands in for
+// whichever member's profile the app opens.
+const MEMBER_USERNAME = "noorhaddad";
 
 const MY_POSTS = [
   {
@@ -72,58 +68,22 @@ const MY_POSTS = [
   },
 ];
 
-const NOOR_POSTS = [
-  {
-    id: "p-2210",
-    content:
-      "Third night in a row. The corridor at four in the morning has its own weather: cold off the loading bay, warm off the vending machines, and a draught that only exists between radiology and the lifts.",
-    at: "8 Dec, 04:12",
-    likes: 86,
-    replies: 11,
-    is_edited: false,
-  },
-  {
-    id: "p-2204",
-    content:
-      "A patient told me he had been frightened of the scanner for eleven years. He lay still for nine minutes and then apologised for taking up my time.",
-    at: "6 Dec, 23:40",
-    likes: 214,
-    replies: 27,
-    is_edited: true,
-  },
-  {
-    id: "p-2198",
-    content:
-      "Walking home at six I passed three people running, two people finishing a night out, and one man selling flowers from the back of a van. All of them looked equally certain.",
-    at: "5 Dec, 07:05",
-    likes: 63,
-    replies: 4,
-    is_edited: false,
-  },
-  {
-    id: "p-2191",
-    content:
-      "Reading back through my old notebooks. Half of them are doses and timings, half are sentences I never finished.",
-    at: "3 Dec, 18:22",
-    likes: 41,
-    replies: 2,
-    is_edited: false,
-  },
-  {
-    id: "p-2187",
-    content: "The hospital cat is back. Nobody feeds her, officially.",
-    at: "1 Dec, 02:55",
-    likes: 137,
-    replies: 19,
-    is_edited: false,
-  },
-];
+// Readable date for a post's `createdAt` timestamp from the API.
+function formatPostDate(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function Screen() {
   const navigate = useNavigate();
   const [view, setView] = React.useState("member");
   const [isFollowing, setIsFollowing] = React.useState(false);
-  const [noorFollowers, setNoorFollowers] = React.useState(NOOR.followers);
   const [signInPrompt, setSignInPrompt] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [profile, setProfile] = React.useState({ display_name: ME.display_name, bio: ME.bio });
@@ -133,28 +93,80 @@ export default function Screen() {
   const [confirming, setConfirming] = React.useState(false);
   const [ack, setAck] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
-  const [listState, setListState] = React.useState("ready");
+  const [ownListState, setOwnListState] = React.useState("ready");
+
+  // AC-011, AC-012: the public profile and its posts, loaded from the public endpoints.
+  // No sign-in is required to fetch either, so the data is the same for a signed-in
+  // member and a logged-out visitor.
+  const [memberStatus, setMemberStatus] = React.useState("loading");
+  const [memberProfile, setMemberProfile] = React.useState(null);
+  const [memberPosts, setMemberPosts] = React.useState([]);
+  const [memberPostsTotal, setMemberPostsTotal] = React.useState(0);
+  const [memberFollowers, setMemberFollowers] = React.useState(0);
 
   const isOwn = view === "me";
   const signedIn = view !== "visitor";
 
   React.useEffect(() => {
-    setListState("loading");
-    const t = setTimeout(() => setListState("ready"), 420);
+    let cancelled = false;
+    setMemberStatus("loading");
+    (async () => {
+      const [profileRes, postsRes] = await Promise.all([
+        api.GET("/users/{username}", { params: { path: { username: MEMBER_USERNAME } } }),
+        api.GET("/users/{username}/posts", { params: { path: { username: MEMBER_USERNAME } } }),
+      ]);
+      if (cancelled) return;
+      if (profileRes.error || !profileRes.data || postsRes.error || !postsRes.data) {
+        setMemberStatus("error");
+        return;
+      }
+      setMemberProfile(profileRes.data);
+      setMemberFollowers(profileRes.data.followersCount);
+      setMemberPosts(postsRes.data.posts);
+      setMemberPostsTotal(postsRes.data.total);
+      setMemberStatus("ready");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!isOwn) return undefined;
+    setOwnListState("loading");
+    const t = setTimeout(() => setOwnListState("ready"), 420);
     return () => clearTimeout(t);
-  }, [view]);
+  }, [view, isOwn]);
 
-  const person = isOwn ? { ...ME, display_name: profile.display_name, bio: profile.bio } : NOOR;
-  const posts = isOwn ? MY_POSTS : NOOR_POSTS;
-  const followers = isOwn ? ME.followers : noorFollowers;
+  const listState = isOwn ? ownListState : memberStatus;
 
-  const items = posts.map((p) => ({
-    id: p.id,
-    title: p.content,
-    subtitle: p.likes + " likes, " + p.replies + " replies",
-    meta: p.at,
-    badge: p.is_edited ? "Edited" : undefined,
-  }));
+  const person = isOwn
+    ? { ...ME, display_name: profile.display_name, bio: profile.bio }
+    : memberProfile
+      ? {
+          username: memberProfile.username,
+          display_name: memberProfile.displayName,
+          bio: memberProfile.bio,
+          following: memberProfile.followingCount,
+          post_count: memberPostsTotal,
+        }
+      : { username: MEMBER_USERNAME, display_name: "", bio: "", following: 0, post_count: 0 };
+  const posts = isOwn ? MY_POSTS : memberPosts;
+  const followers = isOwn ? ME.followers : memberFollowers;
+
+  const items = isOwn
+    ? posts.map((p) => ({
+        id: p.id,
+        title: p.content,
+        subtitle: p.likes + " likes, " + p.replies + " replies",
+        meta: p.at,
+        badge: p.is_edited ? "Edited" : undefined,
+      }))
+    : posts.map((p) => ({
+        id: p.id,
+        title: p.content,
+        meta: formatPostDate(p.createdAt),
+      }));
 
   const focusStyle = { outlineColor: brand.accentColor };
   const focusCls =
@@ -204,7 +216,7 @@ export default function Screen() {
       return;
     }
     setIsFollowing((f) => !f);
-    setNoorFollowers((n) => (isFollowing ? n - 1 : n + 1));
+    setMemberFollowers((n) => (isFollowing ? n - 1 : n + 1));
   }
 
   const css =
@@ -301,6 +313,17 @@ export default function Screen() {
         </div>
       </div>
 
+      {!isOwn && memberStatus === "loading" && (
+        <p className="mb-4 text-sm" style={{ color: brand.neutralColor }} aria-live="polite">
+          Loading this profile…
+        </p>
+      )}
+      {!isOwn && memberStatus === "error" && (
+        <p className="mb-4 text-sm" style={{ color: brand.primaryColor }} role="alert">
+          This profile could not be loaded. Try again shortly.
+        </p>
+      )}
+
       {/* profile header */}
       <section className="p-6 sm:p-8" style={panel} aria-labelledby="profile-name">
         <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
@@ -321,12 +344,14 @@ export default function Screen() {
                 @{person.username}
               </p>
               <p className="mt-5 max-w-[58ch] text-[15px] leading-relaxed">{person.bio}</p>
-              <p
-                className="mt-4 text-[11px] uppercase tracking-[0.16em]"
-                style={{ color: brand.neutralColor }}
-              >
-                Member since {person.joined}
-              </p>
+              {person.joined && (
+                <p
+                  className="mt-4 text-[11px] uppercase tracking-[0.16em]"
+                  style={{ color: brand.neutralColor }}
+                >
+                  Member since {person.joined}
+                </p>
+              )}
             </div>
           </div>
 
@@ -392,7 +417,7 @@ export default function Screen() {
         >
           {[
             { v: followers, l: "Followers" },
-            { v: isOwn ? ME.following : NOOR.following, l: "Following" },
+            { v: person.following, l: "Following" },
             { v: person.post_count, l: "Posts" },
           ].map((c, i) => (
             <div
@@ -434,7 +459,7 @@ export default function Screen() {
               aria-hidden="true"
               style={{ color: brand.accentColor }}
             />
-            Reading is open to everyone. To follow {NOOR.display_name}, you need an account.
+            Reading is open to everyone. To follow {person.display_name}, you need an account.
           </p>
           <div className="flex gap-2">
             <Button
@@ -625,12 +650,12 @@ export default function Screen() {
               onItemClick={() => navigate("post-detail")}
             />
           </div>
-          {!isOwn && listState === "ready" && (
+          {!isOwn && listState === "ready" && items.length > 0 && (
             <p
               className="mt-4 text-sm"
               style={{ color: brand.neutralColor, fontVariantNumeric: "tabular-nums" }}
             >
-              Showing the 5 most recent of {NOOR.post_count} posts.
+              Showing {items.length} of {memberPostsTotal} posts.
             </p>
           )}
         </section>
