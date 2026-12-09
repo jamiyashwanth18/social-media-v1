@@ -39,11 +39,16 @@ def get_home_feed(
     empty feed is reported rather than raised."""
     followed_ids = select(Follow.followed_id).where(Follow.follower_id == current.id)
     total = (
-        db.scalar(select(func.count()).select_from(Post).where(Post.user_id.in_(followed_ids))) or 0
+        db.scalar(
+            select(func.count())
+            .select_from(Post)
+            .where(Post.user_id.in_(followed_ids), Post.removed.is_(False))
+        )
+        or 0
     )
     posts = db.scalars(
         select(Post)
-        .where(Post.user_id.in_(followed_ids))
+        .where(Post.user_id.in_(followed_ids), Post.removed.is_(False))
         .order_by(Post.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -65,9 +70,10 @@ def get_explore_feed(
     """AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the
     service, newest first, 20 per page, open to a logged-out visitor as well as a signed-in
     member (no `current_user` dependency)."""
-    total = db.scalar(select(func.count()).select_from(Post)) or 0
+    total = db.scalar(select(func.count()).select_from(Post).where(Post.removed.is_(False))) or 0
     posts = db.scalars(
         select(Post)
+        .where(Post.removed.is_(False))
         .order_by(Post.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

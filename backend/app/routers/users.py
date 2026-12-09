@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
 from app.errors import NOT_FOLLOWING, NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
-from app.models import Follow, Post, User, UserSession
+from app.models import Follow, Like, Notification, Post, Reply, Report, User, UserSession
+from app.routers.notifications import create_notification
 from app.schemas import (
     DeleteAccountResponse,
     EditProfileRequest,
@@ -99,6 +100,7 @@ def follow_user(
             )
         )
         db.commit()
+        create_notification(db, recipient_id=target.id, actor_id=current.id, type="follow")
     return FollowResponse(following=True)
 
 
@@ -140,12 +142,20 @@ def get_profile_posts(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ProfilePostsResponse:
-    """AC-011, AC-012: `username`'s posts, newest first, paginated."""
+    """AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an
+    admin/moderator has removed no longer appears here."""
     user = _find_profile(db, username)
-    total = db.scalar(select(func.count()).select_from(Post).where(Post.user_id == user.id)) or 0
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Post)
+            .where(Post.user_id == user.id, Post.removed.is_(False))
+        )
+        or 0
+    )
     posts = db.scalars(
         select(Post)
-        .where(Post.user_id == user.id)
+        .where(Post.user_id == user.id, Post.removed.is_(False))
         .order_by(Post.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -168,13 +178,29 @@ def delete_account(
 ) -> DeleteAccountResponse:
     """AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and
     data and ends every active session, including one opened on another device
-    (NFR-004). Posts and follow relationships are removed; replies and likes have no
-    table of their own yet in this data model, so there is nothing further to remove
-    for them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it
-    by email, so a later sign-in with the old credentials fails (AC-009)."""
-    # Deleted outright, not merely revoked: `users.id` is a foreign key on `sessions`,
-    # so a row left behind would block deleting the account itself, and a deleted
-    # session ends it just as surely (current_user can no longer find it).
+    (NFR-004). Posts, replies, likes, reports, notifications and follow relationships
+    are removed, both `current`'s own and any that reference a post of `current`'s
+    (so no row is left pointing at a post about to be deleted). Once `current` is
+    deleted, `find_user` (app/auth.py) no longer finds it by email, so a later
+    sign-in with the old credentials fails (AC-009)."""
+    own_post_ids = select(Post.id).where(Post.user_id == current.id)
+    # Deleted outright, not merely revoked: `users.id` (and `posts.id`) are foreign
+    # keys on these tables, so a row left behind would block deleting the account (or
+    # its posts), and removing the row ends/erases it just as surely as revoking would.
+    db.execute(
+        delete(Notification).where(
+            (Notification.recipient_id == current.id)
+            | (Notification.actor_id == current.id)
+            | (Notification.post_id.in_(own_post_ids))
+        )
+    )
+    db.execute(delete(Like).where((Like.user_id == current.id) | (Like.post_id.in_(own_post_ids))))
+    db.execute(
+        delete(Report).where((Report.user_id == current.id) | (Report.post_id.in_(own_post_ids)))
+    )
+    db.execute(
+        delete(Reply).where((Reply.user_id == current.id) | (Reply.post_id.in_(own_post_ids)))
+    )
     db.execute(delete(UserSession).where(UserSession.user_id == current.id))
     db.execute(
         delete(Follow).where(

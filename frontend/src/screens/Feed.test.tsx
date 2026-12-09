@@ -268,3 +268,38 @@ describe("Feed explore timeline (US-014)", () => {
     expect(await screen.findByText("The explore timeline did not load")).toBeInTheDocument();
   });
 });
+
+describe("Feed guest browsing (US-010)", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.GET).mockReset();
+  });
+
+  it("[AC-024] a logged-out visitor can read the explore timeline without being asked to sign in", async () => {
+    const found = post({ content: "Visible to visitors" });
+    mockFeeds({ explore: [apiOk({ posts: [found], page: 1, pageSize: 20, total: 1 })] });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Visitor" }));
+    openExplore();
+
+    expect(await screen.findByText("Visible to visitors")).toBeInTheDocument();
+    expect(screen.queryByText(/Sign in to reply/)).not.toBeInTheDocument();
+  });
+
+  it("[AC-025] prompts a visitor to sign in when they try to reply, without hiding the post", async () => {
+    const found = post({ content: "Visible to visitors" });
+    mockFeeds({ explore: [apiOk({ posts: [found], page: 1, pageSize: 20, total: 1 })] });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Visitor" }));
+    openExplore();
+    await screen.findByText("Visible to visitors");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+
+    expect(await screen.findByText("Sign in to reply to them.")).toBeInTheDocument();
+    expect(screen.getByText("Visible to visitors")).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+});

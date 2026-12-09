@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, ensure_user, find_user
+from app.auth import USER_ROLE, current_user, ensure_user, find_user
 from app.models import Like
 from app.routers.posts import (
     MAX_POST_LENGTH,
@@ -238,3 +238,25 @@ def test_ac037_like_post_twice_counts_once(db_session: Session) -> None:
         select(Like).where(Like.user_id == liker.id, Like.post_id == post.id)
     ).all()
     assert len(likes) == 1
+
+
+# AC-024: a logged-out visitor can read a post, with its like count and `likedByMe`
+# reported as false since there is no caller to have liked it.
+def test_ac024_get_post_is_public_to_a_logged_out_visitor(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Readable by anyone."), db_session, owner)
+
+    result = get_post(post.id, db_session, None)
+
+    assert result.content == "Readable by anyone."
+    assert result.like_count == 0
+    assert result.liked_by_me is False
+
+
+# AC-025: a logged-out visitor (no credentials) is refused before any like, reply or
+# report write runs, since every action endpoint depends on `current_user`.
+def test_ac025_current_user_rejects_a_logged_out_visitor(db_session: Session) -> None:
+    with pytest.raises(HTTPException) as excinfo:
+        current_user(None, db_session)
+
+    assert excinfo.value.status_code == 401

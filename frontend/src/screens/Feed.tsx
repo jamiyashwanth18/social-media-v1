@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
+import { AuthPrompt } from "@/blocks/auth-prompt";
 
 const { Button, Textarea, Label, Avatar, Tabs, Empty } = UI;
 
@@ -425,35 +426,32 @@ export default function Screen() {
         )}
 
         {prompt ? (
-          <div
-            role="status"
+          <AuthPrompt
+            message={<>Sign in to reply to {prompt}.</>}
+            signInLabel="Sign in"
+            onSignIn={() => navigate("sign-in")}
+            containerProps={{ role: "status" }}
             className="vlv-enter mt-6 flex flex-wrap items-center gap-3 rounded-[6px] border px-4 py-3"
             style={{ borderColor: t.hair, backgroundColor: t.raised }}
-          >
-            <p className="text-sm" style={{ color: t.text }}>
-              Sign in to reply to {prompt}.
-            </p>
-            <Button
-              className="ml-auto min-h-11"
-              onClick={() => navigate("sign-in")}
-              style={{
-                backgroundColor: t.accent,
-                color: brand.backgroundColor,
-                borderRadius: brand.radius,
-              }}
-            >
-              Sign in
-            </Button>
-            <button
-              type="button"
-              aria-label="Dismiss the sign-in prompt"
-              onClick={() => setPrompt(null)}
-              className="flex h-11 w-11 items-center justify-center rounded-[6px]"
-              style={{ color: t.muted }}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
+            messageClassName="text-sm"
+            messageStyle={{ color: t.text }}
+            signInStyle={{
+              backgroundColor: t.accent,
+              color: brand.backgroundColor,
+              borderRadius: brand.radius,
+            }}
+            trailing={
+              <button
+                type="button"
+                aria-label="Dismiss the sign-in prompt"
+                onClick={() => setPrompt(null)}
+                className="flex h-11 w-11 items-center justify-center rounded-[6px]"
+                style={{ color: t.muted }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            }
+          />
         ) : null}
 
         <div className="mt-10">

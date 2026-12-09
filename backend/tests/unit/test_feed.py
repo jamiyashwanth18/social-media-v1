@@ -227,3 +227,14 @@ def test_ac034_get_explore_feed_returns_remaining_posts_on_second_page(
         "Post 2",
         "Post 1",
     ]
+
+
+# AC-024: the explore timeline can be read with no signed-in caller at all, since
+# `get_explore_feed` takes no `current_user` dependency.
+def test_ac024_get_explore_feed_is_public_to_a_logged_out_visitor(db_session: Session) -> None:
+    member = _make_member(db_session)
+    _post(db_session, member.id, "readable by guests", datetime(2030, 2, 1, 9, 0))
+
+    result = get_explore_feed(db_session, page=1, page_size=PAGE_SIZE)
+
+    assert any(post.content == "readable by guests" for post in result.posts)

@@ -529,3 +529,63 @@ describe("PostDetail report controls", () => {
     expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
   });
 });
+
+describe("PostDetail guest browsing (US-010)", () => {
+  beforeEach(() => {
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    vi.mocked(api.POST).mockReset();
+  });
+
+  function openAsVisitor() {
+    fireEvent.click(screen.getByRole("button", { name: "Visitor" }));
+  }
+
+  it("[AC-024] a logged-out visitor can read the post and its replies without being asked to sign in", () => {
+    renderScreen();
+    openAsVisitor();
+
+    expect(screen.getByText(/Spent the morning rewriting a paragraph/)).toBeInTheDocument();
+    expect(screen.getByText(/With the mess taken out.*is doing a lot of work/)).toBeInTheDocument();
+    expect(screen.queryByText(/you need an account/)).not.toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-025] prompts a visitor to sign in before liking or reporting the post", async () => {
+    renderScreen();
+    openAsVisitor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+
+    expect(
+      await screen.findByText(
+        "Reading is open to everyone. To like this post you need an account.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep reading" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report this post" }));
+
+    expect(
+      await screen.findByText(
+        "Reading is open to everyone. To report this post you need an account.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-025] offers a visitor a sign-in link instead of a reply box, without hiding existing replies", () => {
+    renderScreen();
+    openAsVisitor();
+
+    expect(screen.queryByLabelText(/Reply as/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in to reply" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Keeping this for the next time I argue with an opening paragraph at midnight.",
+      ),
+    ).toBeInTheDocument();
+  });
+});

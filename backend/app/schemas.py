@@ -256,13 +256,40 @@ class ReportPostResponse(ApiModel):
     created_at: datetime
 
 
+class ModerationReportRead(ApiModel):
+    """One entry in the moderation queue (US-020, AC-047): the reported post's own
+    content, who reported it, and any reason they gave. `resolved` is `True` once the
+    reported post has been removed (US-021, AC-049).
+    """
+
+    id: str
+    post_id: str
+    post_content: str
+    reporter_username: str
+    reason: str | None = None
+    created_at: datetime
+    resolved: bool = False
+
+
 class ModerationReportsResponse(ApiModel):
     """Body of GET /moderation/reports: the moderation queue -- every recorded report,
     newest first, so AC-046's deduplication (one report per reporter/post pair) is
-    visible in the list itself (US-019, AC-045, AC-046).
+    visible in the list itself (US-019, AC-045, AC-046), and each entry shows the
+    reported content, reporter and reason (US-020, AC-047). Open to an admin or
+    moderator only; a regular member is refused (AC-048, NFR-006).
     """
 
-    reports: list[ReportPostResponse]
+    reports: list[ModerationReportRead]
+
+
+class RemoveReportedPostResponse(ApiModel):
+    """Body of POST /moderation/posts/{id}/remove: confirms the reported post was
+    removed from every profile, feed, the explore timeline and search results, and
+    that its report was marked resolved (US-021, AC-049).
+    """
+
+    removed: bool = True
+    resolved: bool = True
 
 
 class ExploreFeedResponse(ApiModel):
@@ -275,3 +302,37 @@ class ExploreFeedResponse(ApiModel):
     page: int
     page_size: int
     total: int
+
+
+class NotificationRead(ApiModel):
+    """One in-app notification for the signed-in member (US-018): another member
+    started following them (AC-042), or liked or replied to one of their posts
+    (AC-043). `actor_username` names the member whose activity it is; `type` is
+    `"follow"`, `"like"` or `"reply"`; `post_id` is set for a like or a reply
+    notification and absent for a follow. `read` is `True` once the member has viewed
+    their notifications (AC-044).
+    """
+
+    id: str
+    type: str
+    actor_username: str
+    post_id: str | None = None
+    read: bool = False
+    created_at: datetime
+
+
+class NotificationsResponse(ApiModel):
+    """Body of GET /notifications: the signed-in member's notifications, newest first,
+    with how many are unread (US-018, AC-042, AC-043, AC-044)."""
+
+    notifications: list[NotificationRead]
+    unread_count: int
+
+
+class MarkNotificationsReadResponse(ApiModel):
+    """Body of POST /notifications/read: confirms the signed-in member's unread
+    notifications were marked as read, and the unread count now reflects it
+    (US-018, AC-044)."""
+
+    marked_read: bool = True
+    unread_count: int

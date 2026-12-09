@@ -312,7 +312,7 @@
           "Users"
         ],
         "summary": "Get Profile Posts",
-        "description": "AC-011, AC-012: `username`'s posts, newest first, paginated.",
+        "description": "AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an\nadmin/moderator has removed no longer appears here.",
         "operationId": "get_profile_posts_users__username__posts_get",
         "parameters": [
           {
@@ -516,7 +516,7 @@
           "Posts"
         ],
         "summary": "Get Post",
-        "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.",
+        "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.\nAC-049: a post an admin/moderator has removed is reported as not found.",
         "operationId": "get_post_posts__post_id__get",
         "security": [
           {
@@ -1168,7 +1168,7 @@
           "Moderation"
         ],
         "summary": "List Reports",
-        "description": "AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.",
+        "description": "AC-045, AC-046, AC-047, AC-048: every recorded report, newest first, one per\nreporter/post pair, with the reported post's content, reporter and reason. Refused\nwith MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor\na moderator (NFR-006).",
         "operationId": "list_reports_moderation_reports_get",
         "responses": {
           "200": {
@@ -1177,6 +1177,126 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModerationReportsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Only admins and moderators may access the moderation queue."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/moderation/posts/{post_id}/remove": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Remove Reported Post",
+        "description": "AC-049: removes the reported post so it no longer appears on profiles, feeds,\nthe explore timeline or search results, and marks its report resolved. Refused\nwith MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor\na moderator (NFR-006).",
+        "operationId": "remove_reported_post_moderation_posts__post_id__remove_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveReportedPostResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Only admins and moderators may access the moderation queue."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List Notifications",
+        "description": "AC-042, AC-043, AC-044: `current`'s notifications, newest first, with the\nunread count.",
+        "operationId": "list_notifications_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark Notifications Read",
+        "description": "AC-044: marks every one of `current`'s unread notifications as read.",
+        "operationId": "mark_notifications_read_notifications_read_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
                 }
               }
             }
@@ -1411,6 +1531,25 @@
         "title": "LogoutResponse",
         "description": "Body of POST /auth/logout: confirms the current session was revoked (AC-006,\nNFR-004), so the same token can no longer reach a member-only page."
       },
+      "MarkNotificationsReadResponse": {
+        "properties": {
+          "markedRead": {
+            "type": "boolean",
+            "title": "Markedread",
+            "default": true
+          },
+          "unreadCount": {
+            "type": "integer",
+            "title": "Unreadcount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unreadCount"
+        ],
+        "title": "MarkNotificationsReadResponse",
+        "description": "Body of POST /notifications/read: confirms the signed-in member's unread\nnotifications were marked as read, and the unread count now reflects it\n(US-018, AC-044)."
+      },
       "MemberRead": {
         "properties": {
           "id": {
@@ -1450,11 +1589,62 @@
         "title": "MemberRead",
         "description": "A signed-in member, returned by registration and by GET /auth/me.\n\nNever includes the password or its hash: NFR-001 keeps it out of every response,\nnot only out of plain text."
       },
+      "ModerationReportRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "postId": {
+            "type": "string",
+            "title": "Postid"
+          },
+          "postContent": {
+            "type": "string",
+            "title": "Postcontent"
+          },
+          "reporterUsername": {
+            "type": "string",
+            "title": "Reporterusername"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "postId",
+          "postContent",
+          "reporterUsername",
+          "createdAt"
+        ],
+        "title": "ModerationReportRead",
+        "description": "One entry in the moderation queue (US-020, AC-047): the reported post's own\ncontent, who reported it, and any reason they gave. `resolved` is `True` once the\nreported post has been removed (US-021, AC-049)."
+      },
       "ModerationReportsResponse": {
         "properties": {
           "reports": {
             "items": {
-              "$ref": "#/components/schemas/ReportPostResponse"
+              "$ref": "#/components/schemas/ModerationReportRead"
             },
             "type": "array",
             "title": "Reports"
@@ -1465,7 +1655,75 @@
           "reports"
         ],
         "title": "ModerationReportsResponse",
-        "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046)."
+        "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046), and each entry shows the\nreported content, reporter and reason (US-020, AC-047). Open to an admin or\nmoderator only; a regular member is refused (AC-048, NFR-006)."
+      },
+      "NotificationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "actorUsername": {
+            "type": "string",
+            "title": "Actorusername"
+          },
+          "postId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postid"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read",
+            "default": false
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "actorUsername",
+          "createdAt"
+        ],
+        "title": "NotificationRead",
+        "description": "One in-app notification for the signed-in member (US-018): another member\nstarted following them (AC-042), or liked or replied to one of their posts\n(AC-043). `actor_username` names the member whose activity it is; `type` is\n`\"follow\"`, `\"like\"` or `\"reply\"`; `post_id` is set for a like or a reply\nnotification and absent for a follow. `read` is `True` once the member has viewed\ntheir notifications (AC-044)."
+      },
+      "NotificationsResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationRead"
+            },
+            "type": "array",
+            "title": "Notifications"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "title": "Unreadcount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notifications",
+          "unreadCount"
+        ],
+        "title": "NotificationsResponse",
+        "description": "Body of GET /notifications: the signed-in member's notifications, newest first,\nwith how many are unread (US-018, AC-042, AC-043, AC-044)."
       },
       "PostCreateRequest": {
         "properties": {
@@ -1660,6 +1918,23 @@
         ],
         "title": "RegisterResponse",
         "description": "201 body of POST /auth/register: the new member, already signed in."
+      },
+      "RemoveReportedPostResponse": {
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "default": true
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "RemoveReportedPostResponse",
+        "description": "Body of POST /moderation/posts/{id}/remove: confirms the reported post was\nremoved from every profile, feed, the explore timeline and search results, and\nthat its report was marked resolved (US-021, AC-049)."
       },
       "RepliesResponse": {
         "properties": {

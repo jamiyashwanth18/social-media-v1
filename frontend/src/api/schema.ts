@@ -144,7 +144,8 @@ export interface paths {
         };
         /**
          * Get Profile Posts
-         * @description AC-011, AC-012: `username`'s posts, newest first, paginated.
+         * @description AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an
+         *     admin/moderator has removed no longer appears here.
          */
         get: operations["get_profile_posts_users__username__posts_get"];
         put?: never;
@@ -231,6 +232,7 @@ export interface paths {
         /**
          * Get Post
          * @description AC-017: the post `post_id`, public to signed-in members and visitors alike.
+         *     AC-049: a post an admin/moderator has removed is reported as not found.
          */
         get: operations["get_post_posts__post_id__get"];
         put?: never;
@@ -392,11 +394,78 @@ export interface paths {
         };
         /**
          * List Reports
-         * @description AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.
+         * @description AC-045, AC-046, AC-047, AC-048: every recorded report, newest first, one per
+         *     reporter/post pair, with the reported post's content, reporter and reason. Refused
+         *     with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+         *     a moderator (NFR-006).
          */
         get: operations["list_reports_moderation_reports_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/posts/{post_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Reported Post
+         * @description AC-049: removes the reported post so it no longer appears on profiles, feeds,
+         *     the explore timeline or search results, and marks its report resolved. Refused
+         *     with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+         *     a moderator (NFR-006).
+         */
+        post: operations["remove_reported_post_moderation_posts__post_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notifications
+         * @description AC-042, AC-043, AC-044: `current`'s notifications, newest first, with the
+         *     unread count.
+         */
+        get: operations["list_notifications_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Notifications Read
+         * @description AC-044: marks every one of `current`'s unread notifications as read.
+         */
+        post: operations["mark_notifications_read_notifications_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -548,6 +617,21 @@ export interface components {
             revoked: boolean;
         };
         /**
+         * MarkNotificationsReadResponse
+         * @description Body of POST /notifications/read: confirms the signed-in member's unread
+         *     notifications were marked as read, and the unread count now reflects it
+         *     (US-018, AC-044).
+         */
+        MarkNotificationsReadResponse: {
+            /**
+             * Markedread
+             * @default true
+             */
+            markedRead: boolean;
+            /** Unreadcount */
+            unreadCount: number;
+        };
+        /**
          * MemberRead
          * @description A signed-in member, returned by registration and by GET /auth/me.
          *
@@ -569,14 +653,84 @@ export interface components {
             role: string;
         };
         /**
+         * ModerationReportRead
+         * @description One entry in the moderation queue (US-020, AC-047): the reported post's own
+         *     content, who reported it, and any reason they gave. `resolved` is `True` once the
+         *     reported post has been removed (US-021, AC-049).
+         */
+        ModerationReportRead: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Postcontent */
+            postContent: string;
+            /** Reporterusername */
+            reporterUsername: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Resolved
+             * @default false
+             */
+            resolved: boolean;
+        };
+        /**
          * ModerationReportsResponse
          * @description Body of GET /moderation/reports: the moderation queue -- every recorded report,
          *     newest first, so AC-046's deduplication (one report per reporter/post pair) is
-         *     visible in the list itself (US-019, AC-045, AC-046).
+         *     visible in the list itself (US-019, AC-045, AC-046), and each entry shows the
+         *     reported content, reporter and reason (US-020, AC-047). Open to an admin or
+         *     moderator only; a regular member is refused (AC-048, NFR-006).
          */
         ModerationReportsResponse: {
             /** Reports */
-            reports: components["schemas"]["ReportPostResponse"][];
+            reports: components["schemas"]["ModerationReportRead"][];
+        };
+        /**
+         * NotificationRead
+         * @description One in-app notification for the signed-in member (US-018): another member
+         *     started following them (AC-042), or liked or replied to one of their posts
+         *     (AC-043). `actor_username` names the member whose activity it is; `type` is
+         *     `"follow"`, `"like"` or `"reply"`; `post_id` is set for a like or a reply
+         *     notification and absent for a follow. `read` is `True` once the member has viewed
+         *     their notifications (AC-044).
+         */
+        NotificationRead: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+            /** Actorusername */
+            actorUsername: string;
+            /** Postid */
+            postId?: string | null;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * NotificationsResponse
+         * @description Body of GET /notifications: the signed-in member's notifications, newest first,
+         *     with how many are unread (US-018, AC-042, AC-043, AC-044).
+         */
+        NotificationsResponse: {
+            /** Notifications */
+            notifications: components["schemas"]["NotificationRead"][];
+            /** Unreadcount */
+            unreadCount: number;
         };
         /**
          * PostCreateRequest
@@ -696,6 +850,24 @@ export interface components {
             /** Token */
             token: string;
             user: components["schemas"]["MemberRead"];
+        };
+        /**
+         * RemoveReportedPostResponse
+         * @description Body of POST /moderation/posts/{id}/remove: confirms the reported post was
+         *     removed from every profile, feed, the explore timeline and search results, and
+         *     that its report was marked resolved (US-021, AC-049).
+         */
+        RemoveReportedPostResponse: {
+            /**
+             * Removed
+             * @default true
+             */
+            removed: boolean;
+            /**
+             * Resolved
+             * @default true
+             */
+            resolved: boolean;
         };
         /**
          * RepliesResponse
@@ -1728,6 +1900,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModerationReportsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only admins and moderators may access the moderation queue. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_reported_post_moderation_posts__post_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveReportedPostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only admins and moderators may access the moderation queue. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mark_notifications_read_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkNotificationsReadResponse"];
                 };
             };
             /** @description Sign in first. */
