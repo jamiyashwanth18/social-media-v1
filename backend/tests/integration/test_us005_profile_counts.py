@@ -5,17 +5,17 @@ a follow or unfollow made through POST/DELETE /users/{id}/follow is reflected th
 time the profile is reloaded (AC-014).
 """
 
-import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.helpers import strong_password
 
 
 def _register(client: TestClient, username: str) -> dict:
     """Registers a new member with `username` and returns its id and a signed-in client."""
-    pw = secrets.token_urlsafe(16) + "Aa1"
+    pw = strong_password()
     email = f"{username}-{uuid4().hex[:8]}@example.com"
     response = client.post(
         "/auth/register",

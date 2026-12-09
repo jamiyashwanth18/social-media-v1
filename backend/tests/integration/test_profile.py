@@ -8,17 +8,17 @@ bio, which then shows on their public profile (AC-015), and rejects a bio over t
 allowed length (AC-016).
 """
 
-import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.helpers import strong_password
 
 
 def _register_diana(client: TestClient) -> TestClient:
     """Registers member Diana (username diana99) and returns a client signed in as her."""
-    pw = secrets.token_urlsafe(16)
+    pw = strong_password()
     email = f"diana99-{uuid4().hex[:8]}@example.com"
     response = client.post(
         "/auth/register",

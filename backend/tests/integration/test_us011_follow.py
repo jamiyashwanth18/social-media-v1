@@ -5,17 +5,17 @@ and surfaces their future posts in the follower's home feed (AC-026), and follow
 one's own profile is rejected (AC-027).
 """
 
-import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.helpers import strong_password
 
 
 def _register(client: TestClient, username: str) -> dict:
     """Registers a new member with `username` and returns its id and a signed-in client."""
-    pw = secrets.token_urlsafe(16)
+    pw = strong_password()
     email = f"{username}-{uuid4().hex[:8]}@example.com"
     response = client.post(
         "/auth/register",

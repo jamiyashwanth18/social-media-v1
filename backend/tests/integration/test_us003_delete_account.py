@@ -6,19 +6,17 @@ with the old credentials afterwards fails (AC-009), and cancelling the deletion 
 calling DELETE /account) leaves the account and its data unchanged (AC-010).
 """
 
-import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from tests.helpers import strong_password
+
 
 def _register(client: TestClient, username: str, password: str | None = None) -> dict:
     """Registers a new member with `username` and returns its id, email, token and password."""
-    # token_urlsafe alone may land on a run with no digit, which the password-strength
-    # rule (at least 8 characters, a letter and a digit) rejects with a 422. Appending a
-    # fixed digit-and-letter suffix guarantees both, without ever being a credential
-    # literal by itself.
-    pw = password or f"{secrets.token_urlsafe(16)}a1"
+    # strong_password() always passes the password rule (8+ characters, a letter, a digit).
+    pw = password or strong_password()
     email = f"{username}-{uuid4().hex[:8]}@example.com"
     response = client.post(
         "/auth/register",
