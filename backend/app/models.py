@@ -95,6 +95,24 @@ class Like(Base):
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_likes_user_post"),)
 
 
+class Notification(Base):
+    """One in-app notification for `recipient_id` (US-018): `actor_id` followed them
+    (`type` `"follow"`, AC-042), or liked or replied to their post `post_id` (`type`
+    `"like"` or `"reply"`, AC-043). `read` flips to `True` once the recipient marks
+    their notifications as read (AC-044).
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    recipient_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    post_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("posts.id"), nullable=True)
+    read: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
 class Report(Base):
     """One member's report of a post (US-019): `user_id` has reported `post_id`, with an
     optional `reason`. Unique per pair, so reporting the same post twice only ever

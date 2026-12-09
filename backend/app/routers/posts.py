@@ -26,6 +26,7 @@ from app.errors import (
     REPLY_TEXT_TOO_LONG,
 )
 from app.models import Like, Post, Reply, Report, User
+from app.routers.notifications import create_notification
 from app.schemas import (
     DeletePostResponse,
     PostCreateRequest,
@@ -214,6 +215,9 @@ def create_reply(
     db.add(reply)
     db.commit()
     db.refresh(reply)
+    create_notification(
+        db, recipient_id=post.user_id, actor_id=current.id, type="reply", post_id=post.id
+    )
     return ReplyRead(
         id=reply.id,
         post_id=reply.post_id,
@@ -278,6 +282,9 @@ def like_post(
     if existing is None:
         db.add(Like(id=str(uuid4()), user_id=current.id, post_id=post.id, created_at=_now()))
         db.commit()
+        create_notification(
+            db, recipient_id=post.user_id, actor_id=current.id, type="like", post_id=post.id
+        )
     return _post_read(db, post, current.id)
 
 

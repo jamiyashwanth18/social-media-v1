@@ -403,6 +403,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Notifications
+         * @description AC-042, AC-043, AC-044: `current`'s notifications, newest first, with the
+         *     unread count.
+         */
+        get: operations["list_notifications_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Notifications Read
+         * @description AC-044: marks every one of `current`'s unread notifications as read.
+         */
+        post: operations["mark_notifications_read_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -548,6 +589,21 @@ export interface components {
             revoked: boolean;
         };
         /**
+         * MarkNotificationsReadResponse
+         * @description Body of POST /notifications/read: confirms the signed-in member's unread
+         *     notifications were marked as read, and the unread count now reflects it
+         *     (US-018, AC-044).
+         */
+        MarkNotificationsReadResponse: {
+            /**
+             * Markedread
+             * @default true
+             */
+            markedRead: boolean;
+            /** Unreadcount */
+            unreadCount: number;
+        };
+        /**
          * MemberRead
          * @description A signed-in member, returned by registration and by GET /auth/me.
          *
@@ -577,6 +633,46 @@ export interface components {
         ModerationReportsResponse: {
             /** Reports */
             reports: components["schemas"]["ReportPostResponse"][];
+        };
+        /**
+         * NotificationRead
+         * @description One in-app notification for the signed-in member (US-018): another member
+         *     started following them (AC-042), or liked or replied to one of their posts
+         *     (AC-043). `actor_username` names the member whose activity it is; `type` is
+         *     `"follow"`, `"like"` or `"reply"`; `post_id` is set for a like or a reply
+         *     notification and absent for a follow. `read` is `True` once the member has viewed
+         *     their notifications (AC-044).
+         */
+        NotificationRead: {
+            /** Id */
+            id: string;
+            /** Type */
+            type: string;
+            /** Actorusername */
+            actorUsername: string;
+            /** Postid */
+            postId?: string | null;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * NotificationsResponse
+         * @description Body of GET /notifications: the signed-in member's notifications, newest first,
+         *     with how many are unread (US-018, AC-042, AC-043, AC-044).
+         */
+        NotificationsResponse: {
+            /** Notifications */
+            notifications: components["schemas"]["NotificationRead"][];
+            /** Unreadcount */
+            unreadCount: number;
         };
         /**
          * PostCreateRequest
@@ -1728,6 +1824,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModerationReportsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_notifications_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mark_notifications_read_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkNotificationsReadResponse"];
                 };
             };
             /** @description Sign in first. */

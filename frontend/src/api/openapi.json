@@ -1192,6 +1192,66 @@
         ]
       }
     },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List Notifications",
+        "description": "AC-042, AC-043, AC-044: `current`'s notifications, newest first, with the\nunread count.",
+        "operationId": "list_notifications_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark Notifications Read",
+        "description": "AC-044: marks every one of `current`'s unread notifications as read.",
+        "operationId": "mark_notifications_read_notifications_read_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1411,6 +1471,25 @@
         "title": "LogoutResponse",
         "description": "Body of POST /auth/logout: confirms the current session was revoked (AC-006,\nNFR-004), so the same token can no longer reach a member-only page."
       },
+      "MarkNotificationsReadResponse": {
+        "properties": {
+          "markedRead": {
+            "type": "boolean",
+            "title": "Markedread",
+            "default": true
+          },
+          "unreadCount": {
+            "type": "integer",
+            "title": "Unreadcount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unreadCount"
+        ],
+        "title": "MarkNotificationsReadResponse",
+        "description": "Body of POST /notifications/read: confirms the signed-in member's unread\nnotifications were marked as read, and the unread count now reflects it\n(US-018, AC-044)."
+      },
       "MemberRead": {
         "properties": {
           "id": {
@@ -1466,6 +1545,74 @@
         ],
         "title": "ModerationReportsResponse",
         "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046)."
+      },
+      "NotificationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "actorUsername": {
+            "type": "string",
+            "title": "Actorusername"
+          },
+          "postId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postid"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read",
+            "default": false
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "actorUsername",
+          "createdAt"
+        ],
+        "title": "NotificationRead",
+        "description": "One in-app notification for the signed-in member (US-018): another member\nstarted following them (AC-042), or liked or replied to one of their posts\n(AC-043). `actor_username` names the member whose activity it is; `type` is\n`\"follow\"`, `\"like\"` or `\"reply\"`; `post_id` is set for a like or a reply\nnotification and absent for a follow. `read` is `True` once the member has viewed\ntheir notifications (AC-044)."
+      },
+      "NotificationsResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationRead"
+            },
+            "type": "array",
+            "title": "Notifications"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "title": "Unreadcount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notifications",
+          "unreadCount"
+        ],
+        "title": "NotificationsResponse",
+        "description": "Body of GET /notifications: the signed-in member's notifications, newest first,\nwith how many are unread (US-018, AC-042, AC-043, AC-044)."
       },
       "PostCreateRequest": {
         "properties": {

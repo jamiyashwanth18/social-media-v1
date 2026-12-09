@@ -275,3 +275,37 @@ class ExploreFeedResponse(ApiModel):
     page: int
     page_size: int
     total: int
+
+
+class NotificationRead(ApiModel):
+    """One in-app notification for the signed-in member (US-018): another member
+    started following them (AC-042), or liked or replied to one of their posts
+    (AC-043). `actor_username` names the member whose activity it is; `type` is
+    `"follow"`, `"like"` or `"reply"`; `post_id` is set for a like or a reply
+    notification and absent for a follow. `read` is `True` once the member has viewed
+    their notifications (AC-044).
+    """
+
+    id: str
+    type: str
+    actor_username: str
+    post_id: str | None = None
+    read: bool = False
+    created_at: datetime
+
+
+class NotificationsResponse(ApiModel):
+    """Body of GET /notifications: the signed-in member's notifications, newest first,
+    with how many are unread (US-018, AC-042, AC-043, AC-044)."""
+
+    notifications: list[NotificationRead]
+    unread_count: int
+
+
+class MarkNotificationsReadResponse(ApiModel):
+    """Body of POST /notifications/read: confirms the signed-in member's unread
+    notifications were marked as read, and the unread count now reflects it
+    (US-018, AC-044)."""
+
+    marked_read: bool = True
+    unread_count: int

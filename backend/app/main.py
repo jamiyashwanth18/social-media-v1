@@ -18,7 +18,7 @@ from sqlalchemy import inspect
 from app import auth
 from app.database import DATABASE_URL, engine
 from app.routers import auth as registration
-from app.routers import feed, moderation, posts, replies, users
+from app.routers import feed, moderation, notifications, posts, replies, users
 from app.seed import seed_from_env
 
 _ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
@@ -91,6 +91,7 @@ app.include_router(posts.router)
 app.include_router(replies.router)
 app.include_router(feed.router)
 app.include_router(moderation.router)
+app.include_router(notifications.router)
 
 
 @app.get("/health")

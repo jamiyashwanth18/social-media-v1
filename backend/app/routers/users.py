@@ -18,6 +18,7 @@ from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
 from app.errors import NOT_FOLLOWING, NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
 from app.models import Follow, Post, User, UserSession
+from app.routers.notifications import create_notification
 from app.schemas import (
     DeleteAccountResponse,
     EditProfileRequest,
@@ -99,6 +100,7 @@ def follow_user(
             )
         )
         db.commit()
+        create_notification(db, recipient_id=target.id, actor_id=current.id, type="follow")
     return FollowResponse(following=True)
 
 
