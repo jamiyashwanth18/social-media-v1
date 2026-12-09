@@ -47,6 +47,10 @@ SELF_FOLLOW_NOT_ALLOWED = ApiError(
     status.HTTP_400_BAD_REQUEST, "You cannot follow your own profile."
 )
 
+# DELETE /users/{id}/follow (AC-028): the caller is not currently following the target,
+# so there is no relationship to remove.
+NOT_FOLLOWING = ApiError(status.HTTP_400_BAD_REQUEST, "You are not following this member.")
+
 # POST /posts (AC-018, AC-019): the submitted text is empty, or longer than the ~500
 # character limit. Checked in the route body, not as a Field constraint, so each gets
 # its own message and a 400 rather than the generic 422.

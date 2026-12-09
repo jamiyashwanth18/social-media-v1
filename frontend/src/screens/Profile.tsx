@@ -230,12 +230,22 @@ export default function Screen() {
   // AC-026: follows the member through POST /users/{id}/follow, then reflects the
   // follow and the incremented follower count. AC-027: this is never reached on the
   // member's own profile, since the follow control does not render there (isOwn below).
+  // AC-028: unfollows the member through DELETE /users/{id}/follow, then reflects the
+  // unfollow and the decremented follower count.
   async function onFollowClick() {
     if (!signedIn) {
       setSignInPrompt(true);
       return;
     }
-    if (isFollowing) return;
+    if (isFollowing) {
+      const { data, error } = await api.DELETE("/users/{user_id}/follow", {
+        params: { path: { user_id: MEMBER_USER_ID } },
+      });
+      if (error || !data) return;
+      setIsFollowing(false);
+      setMemberFollowers((n) => n - 1);
+      return;
+    }
     const { data, error } = await api.POST("/users/{user_id}/follow", {
       params: { path: { user_id: MEMBER_USER_ID } },
     });

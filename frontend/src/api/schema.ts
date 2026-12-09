@@ -125,7 +125,9 @@ export interface paths {
         post: operations["follow_user_users__user_id__follow_post"];
         /**
          * Unfollow User
-         * @description AC-014: `current` unfollows the member named by `user_id`, if currently followed.
+         * @description AC-028: `current` unfollows the member named by `user_id`. AC-028 also rejects
+         *     the call when `current` was not already following them, rather than silently
+         *     succeeding.
          */
         delete: operations["unfollow_user_users__user_id__follow_delete"];
         options?: never;
@@ -687,6 +689,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowResponse"];
                 };
+            };
+            /** @description You are not following this member. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No profile exists for this username. */
             404: {

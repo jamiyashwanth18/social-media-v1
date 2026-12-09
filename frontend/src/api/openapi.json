@@ -256,7 +256,7 @@
           "Users"
         ],
         "summary": "Unfollow User",
-        "description": "AC-014: `current` unfollows the member named by `user_id`, if currently followed.",
+        "description": "AC-028: `current` unfollows the member named by `user_id`. AC-028 also rejects\nthe call when `current` was not already following them, rather than silently\nsucceeding.",
         "operationId": "unfollow_user_users__user_id__follow_delete",
         "security": [
           {
@@ -289,6 +289,9 @@
           },
           "404": {
             "description": "No profile exists for this username."
+          },
+          "400": {
+            "description": "You are not following this member."
           },
           "422": {
             "description": "Validation Error",

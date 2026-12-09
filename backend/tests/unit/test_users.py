@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, _now, ensure_user, find_user_by_username
 from app.models import Follow, Post
-from app.routers.users import edit_profile, get_profile, get_profile_posts
+from app.routers.posts import get_home_feed
+from app.routers.users import edit_profile, get_profile, get_profile_posts, unfollow_user
 from app.schemas import EditProfileRequest
 
 
@@ -223,3 +224,81 @@ def test_ac015_edit_profile_updates_display_name_and_bio(db_session: Session) ->
 def test_ac016_edit_profile_request_rejects_a_bio_over_the_allowed_length() -> None:
     with pytest.raises(ValidationError):
         EditProfileRequest(display_name="Diana Prince", bio="a" * 501)
+
+
+# AC-028: unfollowing a currently-followed member removes the relationship and the
+# follower count drops by one on the next profile read.
+def test_ac028_unfollow_user_removes_the_follow_and_drops_the_follower_count(
+    db_session: Session,
+) -> None:
+    follower_username = _make_member(db_session)
+    follower = find_user_by_username(db_session, follower_username)
+    target_username = _make_member(db_session)
+    target = find_user_by_username(db_session, target_username)
+    assert follower is not None and target is not None
+    _add_follow(db_session, follower.id, target.id)
+
+    before = get_profile(target_username, db_session)
+    result = unfollow_user(target.id, db_session, follower)
+    after = get_profile(target_username, db_session)
+
+    assert before.followers_count == 1
+    assert result.following is False
+    assert after.followers_count == 0
+    remaining = (
+        db_session.query(Follow)
+        .filter(Follow.follower_id == follower.id, Follow.followed_id == target.id)
+        .first()
+    )
+    assert remaining is None
+
+
+# AC-028: a member's posts stop appearing in the caller's home feed once unfollowed.
+def test_ac028_unfollow_user_removes_their_posts_from_the_home_feed(
+    db_session: Session,
+) -> None:
+    follower_username = _make_member(db_session)
+    follower = find_user_by_username(db_session, follower_username)
+    target_username = _make_member(db_session)
+    target = find_user_by_username(db_session, target_username)
+    assert follower is not None and target is not None
+    _add_follow(db_session, follower.id, target.id)
+    _add_post(db_session, target.id, "Hello from target", age=timedelta(minutes=1))
+
+    before = get_home_feed(db_session, follower, page=1, page_size=20)
+    unfollow_user(target.id, db_session, follower)
+    after = get_home_feed(db_session, follower, page=1, page_size=20)
+
+    assert any(post.content == "Hello from target" for post in before.posts)
+    assert all(post.content != "Hello from target" for post in after.posts)
+
+
+# AC-028: unfollowing a member that is not currently followed is rejected rather than
+# silently accepted.
+def test_ac028_unfollow_user_rejects_a_member_not_currently_followed(
+    db_session: Session,
+) -> None:
+    follower_username = _make_member(db_session)
+    follower = find_user_by_username(db_session, follower_username)
+    target_username = _make_member(db_session)
+    target = find_user_by_username(db_session, target_username)
+    assert follower is not None and target is not None
+
+    with pytest.raises(HTTPException) as excinfo:
+        unfollow_user(target.id, db_session, follower)
+
+    assert excinfo.value.status_code == 400
+
+
+# AC-028: unfollowing an id that does not belong to any member raises not found.
+def test_ac028_unfollow_user_raises_user_not_found_for_an_unknown_id(
+    db_session: Session,
+) -> None:
+    follower_username = _make_member(db_session)
+    follower = find_user_by_username(db_session, follower_username)
+    assert follower is not None
+
+    with pytest.raises(HTTPException) as excinfo:
+        unfollow_user(str(uuid4()), db_session, follower)
+
+    assert excinfo.value.status_code == 404

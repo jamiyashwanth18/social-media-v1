@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import Profile from "./Profile";
 
 vi.mock("@/api/client", () => ({
-  api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn() },
+  api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 
 function renderScreen() {
@@ -172,6 +172,7 @@ describe("Profile follow control", () => {
   beforeEach(() => {
     vi.mocked(api.GET).mockReset();
     vi.mocked(api.POST).mockReset();
+    vi.mocked(api.DELETE).mockReset();
     mockPublicProfile();
     window.localStorage.setItem("session_token", crypto.randomUUID());
   });
@@ -191,6 +192,29 @@ describe("Profile follow control", () => {
     });
     expect(await screen.findByRole("button", { name: /following/i })).toBeInTheDocument();
     expect(await screen.findByText("1,285")).toBeInTheDocument();
+  });
+
+  it("[AC-028] unfollows the member and decreases the follower count", async () => {
+    vi.mocked(api.POST).mockResolvedValue({ data: { following: true }, error: undefined });
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: { following: false },
+      response: new Response(),
+    });
+
+    renderScreen();
+
+    await screen.findByText("Noor Haddad");
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await screen.findByRole("button", { name: /following/i });
+    expect(await screen.findByText("1,285")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /following/i }));
+
+    expect(api.DELETE).toHaveBeenCalledWith("/users/{user_id}/follow", {
+      params: { path: { user_id: "member-noorhaddad" } },
+    });
+    expect(await screen.findByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(await screen.findByText("1,284")).toBeInTheDocument();
   });
 
   it("[AC-027] hides the follow control on the member's own profile", async () => {

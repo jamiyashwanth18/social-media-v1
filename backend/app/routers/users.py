@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
+from app.errors import NOT_FOLLOWING, NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
 from app.models import Follow, Post, User
 from app.schemas import (
     EditProfileRequest,
@@ -103,20 +103,28 @@ def follow_user(
 
 @router.delete(
     "/{user_id}/follow",
-    responses={USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail}},
+    responses={
+        USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail},
+        NOT_FOLLOWING.status_code: {"description": NOT_FOLLOWING.detail},
+    },
 )
 def unfollow_user(
     user_id: Annotated[str, Path(min_length=1, max_length=36)],
     db: DbSession,
     current: Annotated[User, Depends(current_user)],
 ) -> FollowResponse:
-    """AC-014: `current` unfollows the member named by `user_id`, if currently followed."""
+    """AC-028: `current` unfollows the member named by `user_id`. AC-028 also rejects
+    the call when `current` was not already following them, rather than silently
+    succeeding."""
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(USER_NOT_FOUND.status_code, USER_NOT_FOUND.detail)
-    db.query(Follow).filter(
-        Follow.follower_id == current.id, Follow.followed_id == target.id
-    ).delete()
+    existing = db.scalars(
+        select(Follow).where(Follow.follower_id == current.id, Follow.followed_id == target.id)
+    ).first()
+    if existing is None:
+        raise HTTPException(NOT_FOLLOWING.status_code, NOT_FOLLOWING.detail)
+    db.delete(existing)
     db.commit()
     return FollowResponse(following=False)
 
