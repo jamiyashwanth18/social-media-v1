@@ -135,13 +135,27 @@ class PostCreateRequest(ApiModel):
 
 
 class PostRead(ApiModel):
-    """One post, as it appears in a member's public post list (AC-011) or right after
-    it is published (AC-017).
+    """One post, as it appears in a member's public post list (AC-011), right after it
+    is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
+    `True` once the owner has changed its text.
     """
 
     id: str
     content: str
     created_at: datetime
+    edited: bool = False
+
+
+class PostEditRequest(ApiModel):
+    """What a signed-in member submits to PATCH /posts/{id} to edit their own post's
+    text (US-008, AC-020).
+
+    No length or emptiness constraint here: like `PostCreateRequest`, AC-020's character
+    limit and empty-text checks are each reported with their own message and a 400, not
+    the generic 422 a Field constraint would produce, so the check runs in the route body.
+    """
+
+    text: str
 
 
 class ProfilePostsResponse(ApiModel):

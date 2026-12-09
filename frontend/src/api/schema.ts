@@ -238,7 +238,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit Post
+         * @description AC-020, AC-021, NFR-006: owner-only edit, marks the post as edited.
+         */
+        patch: operations["edit_post_posts__post_id__patch"];
         trace?: never;
     };
     "/feed/home": {
@@ -399,9 +403,23 @@ export interface components {
             text: string;
         };
         /**
+         * PostEditRequest
+         * @description What a signed-in member submits to PATCH /posts/{id} to edit their own post's
+         *     text (US-008, AC-020).
+         *
+         *     No length or emptiness constraint here: like `PostCreateRequest`, AC-020's character
+         *     limit and empty-text checks are each reported with their own message and a 400, not
+         *     the generic 422 a Field constraint would produce, so the check runs in the route body.
+         */
+        PostEditRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
          * PostRead
-         * @description One post, as it appears in a member's public post list (AC-011) or right after
-         *     it is published (AC-017).
+         * @description One post, as it appears in a member's public post list (AC-011), right after it
+         *     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
+         *     `True` once the owner has changed its text.
          */
         PostRead: {
             /** Id */
@@ -413,6 +431,11 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /**
+             * Edited
+             * @default false
+             */
+            edited: boolean;
         };
         /**
          * ProfilePostsResponse
@@ -926,6 +949,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PostRead"];
                 };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_post_posts__post_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Enter some text for your post. / Post text exceeds the 500 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You are not permitted to edit this post. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No post exists with this id. */
             404: {

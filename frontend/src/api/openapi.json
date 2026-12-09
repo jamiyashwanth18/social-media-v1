@@ -556,6 +556,76 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Edit Post",
+        "description": "AC-020, AC-021, NFR-006: owner-only edit, marks the post as edited.",
+        "operationId": "edit_post_posts__post_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Enter some text for your post. / Post text exceeds the 500 character limit."
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "You are not permitted to edit this post."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/feed/home": {
@@ -839,6 +909,20 @@
         "title": "PostCreateRequest",
         "description": "What a signed-in member submits to POST /posts (US-007).\n\nNo length or emptiness constraint here: AC-018 and AC-019 are each reported with\ntheir own message and a 400, not the generic 422 a Field constraint would produce,\nso the check runs in the route body instead."
       },
+      "PostEditRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PostEditRequest",
+        "description": "What a signed-in member submits to PATCH /posts/{id} to edit their own post's\ntext (US-008, AC-020).\n\nNo length or emptiness constraint here: like `PostCreateRequest`, AC-020's character\nlimit and empty-text checks are each reported with their own message and a 400, not\nthe generic 422 a Field constraint would produce, so the check runs in the route body."
+      },
       "PostRead": {
         "properties": {
           "id": {
@@ -853,6 +937,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Createdat"
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited",
+            "default": false
           }
         },
         "type": "object",
@@ -862,7 +951,7 @@
           "createdAt"
         ],
         "title": "PostRead",
-        "description": "One post, as it appears in a member's public post list (AC-011) or right after\nit is published (AC-017)."
+        "description": "One post, as it appears in a member's public post list (AC-011), right after it\nis published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is\n`True` once the owner has changed its text."
       },
       "ProfilePostsResponse": {
         "properties": {

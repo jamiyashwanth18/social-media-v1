@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
+import { api } from "@/api/client";
 
 const { Button, Textarea, Label, Badge, Avatar, Empty } = UI;
 
@@ -158,10 +159,20 @@ export default function Screen() {
       return setEditError(
         `You are ${text.length - LIMIT} characters over the ${LIMIT} limit. Trim it, then save.`,
       );
-    setContent(text);
-    setIsEdited(true);
-    setEditing(false);
-    setEditError("");
+    (async () => {
+      const { data, error: apiError } = await api.PATCH("/posts/{post_id}", {
+        params: { path: { post_id: POST.id } },
+        body: { text },
+      });
+      if (apiError || !data) {
+        setEditError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      setContent(data.content);
+      setIsEdited(data.edited);
+      setEditing(false);
+      setEditError("");
+    })();
   };
 
   const sendReply = (e) => {
