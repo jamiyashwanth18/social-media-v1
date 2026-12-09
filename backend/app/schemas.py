@@ -256,13 +256,28 @@ class ReportPostResponse(ApiModel):
     created_at: datetime
 
 
+class ModerationReportRead(ApiModel):
+    """One entry in the moderation queue (US-020, AC-047): the reported post's own
+    content, who reported it, and any reason they gave.
+    """
+
+    id: str
+    post_id: str
+    post_content: str
+    reporter_username: str
+    reason: str | None = None
+    created_at: datetime
+
+
 class ModerationReportsResponse(ApiModel):
     """Body of GET /moderation/reports: the moderation queue -- every recorded report,
     newest first, so AC-046's deduplication (one report per reporter/post pair) is
-    visible in the list itself (US-019, AC-045, AC-046).
+    visible in the list itself (US-019, AC-045, AC-046), and each entry shows the
+    reported content, reporter and reason (US-020, AC-047). Open to an admin or
+    moderator only; a regular member is refused (AC-048, NFR-006).
     """
 
-    reports: list[ReportPostResponse]
+    reports: list[ModerationReportRead]
 
 
 class ExploreFeedResponse(ApiModel):

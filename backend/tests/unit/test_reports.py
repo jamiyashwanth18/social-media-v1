@@ -1,4 +1,6 @@
-"""Unit tests for US-019's logic: reporting a post."""
+"""Unit tests for US-019's logic (reporting a post) and US-020's logic (the
+moderation report queue).
+"""
 
 import secrets
 from uuid import uuid4
@@ -8,17 +10,18 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, ensure_user, find_user
+from app.auth import ADMIN_ROLE, MODERATOR_ROLE, USER_ROLE, ensure_user, find_user
 from app.models import Report
+from app.routers.moderation import list_reports
 from app.routers.posts import create_post, report_post
 from app.schemas import PostCreateRequest, ReportPostRequest
 
 
-def _make_member(db_session: Session):
-    """Creates a member with a unique email and returns it."""
+def _make_member(db_session: Session, role: str = USER_ROLE):
+    """Creates a member with a unique email and the given role, and returns it."""
     email = f"member-{uuid4().hex[:12]}@example.com"
     pw = secrets.token_urlsafe(16)
-    ensure_user(db_session, email=email, password=pw, role=USER_ROLE)
+    ensure_user(db_session, email=email, password=pw, role=role)
     db_session.commit()
     user = find_user(db_session, email)
     assert user is not None
@@ -95,3 +98,41 @@ def test_ac046_report_post_twice_does_not_duplicate(db_session: Session) -> None
         select(Report).where(Report.user_id == reporter.id, Report.post_id == post.id)
     ).all()
     assert len(rows) == 1
+
+
+# AC-047: an admin opening the moderation queue sees the reported content, who
+# reported it, and the reason given.
+def test_ac047_admin_sees_reported_content_reporter_and_reason(db_session: Session) -> None:
+    admin = _make_member(db_session, role=ADMIN_ROLE)
+    owner = _make_member(db_session)
+    reporter = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Buy cheap watches now!!!"), db_session, owner)
+    report_post(post.id, ReportPostRequest(reason="Spam advertising"), db_session, reporter)
+
+    result = list_reports(db_session, admin)
+
+    matching = [r for r in result.reports if r.post_id == post.id]
+    assert len(matching) == 1
+    entry = matching[0]
+    assert entry.post_content == "Buy cheap watches now!!!"
+    assert entry.reporter_username == reporter.username
+    assert entry.reason == "Spam advertising"
+
+
+# AC-047: a moderator, not only an admin, can open the moderation queue.
+def test_ac047_moderator_can_also_open_the_queue(db_session: Session) -> None:
+    moderator = _make_member(db_session, role=MODERATOR_ROLE)
+
+    result = list_reports(db_session, moderator)
+
+    assert result.reports is not None
+
+
+# AC-048, NFR-006: a regular member is refused access to the moderation queue.
+def test_ac048_regular_member_is_refused_the_queue(db_session: Session) -> None:
+    member = _make_member(db_session)
+
+    with pytest.raises(HTTPException) as excinfo:
+        list_reports(db_session, member)
+
+    assert excinfo.value.status_code == 403

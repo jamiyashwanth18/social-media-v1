@@ -1168,7 +1168,7 @@
           "Moderation"
         ],
         "summary": "List Reports",
-        "description": "AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.",
+        "description": "AC-045, AC-046, AC-047, AC-048: every recorded report, newest first, one per\nreporter/post pair, with the reported post's content, reporter and reason. Refused\nwith MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor\na moderator (NFR-006).",
         "operationId": "list_reports_moderation_reports_get",
         "responses": {
           "200": {
@@ -1183,6 +1183,9 @@
           },
           "401": {
             "description": "Sign in first."
+          },
+          "403": {
+            "description": "Only admins and moderators may access the moderation queue."
           }
         },
         "security": [
@@ -1529,11 +1532,57 @@
         "title": "MemberRead",
         "description": "A signed-in member, returned by registration and by GET /auth/me.\n\nNever includes the password or its hash: NFR-001 keeps it out of every response,\nnot only out of plain text."
       },
+      "ModerationReportRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "postId": {
+            "type": "string",
+            "title": "Postid"
+          },
+          "postContent": {
+            "type": "string",
+            "title": "Postcontent"
+          },
+          "reporterUsername": {
+            "type": "string",
+            "title": "Reporterusername"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "postId",
+          "postContent",
+          "reporterUsername",
+          "createdAt"
+        ],
+        "title": "ModerationReportRead",
+        "description": "One entry in the moderation queue (US-020, AC-047): the reported post's own\ncontent, who reported it, and any reason they gave."
+      },
       "ModerationReportsResponse": {
         "properties": {
           "reports": {
             "items": {
-              "$ref": "#/components/schemas/ReportPostResponse"
+              "$ref": "#/components/schemas/ModerationReportRead"
             },
             "type": "array",
             "title": "Reports"
@@ -1544,7 +1593,7 @@
           "reports"
         ],
         "title": "ModerationReportsResponse",
-        "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046)."
+        "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046), and each entry shows the\nreported content, reporter and reason (US-020, AC-047). Open to an admin or\nmoderator only; a regular member is refused (AC-048, NFR-006)."
       },
       "NotificationRead": {
         "properties": {

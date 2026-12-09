@@ -392,7 +392,10 @@ export interface paths {
         };
         /**
          * List Reports
-         * @description AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.
+         * @description AC-045, AC-046, AC-047, AC-048: every recorded report, newest first, one per
+         *     reporter/post pair, with the reported post's content, reporter and reason. Refused
+         *     with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+         *     a moderator (NFR-006).
          */
         get: operations["list_reports_moderation_reports_get"];
         put?: never;
@@ -625,14 +628,38 @@ export interface components {
             role: string;
         };
         /**
+         * ModerationReportRead
+         * @description One entry in the moderation queue (US-020, AC-047): the reported post's own
+         *     content, who reported it, and any reason they gave.
+         */
+        ModerationReportRead: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Postcontent */
+            postContent: string;
+            /** Reporterusername */
+            reporterUsername: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
          * ModerationReportsResponse
          * @description Body of GET /moderation/reports: the moderation queue -- every recorded report,
          *     newest first, so AC-046's deduplication (one report per reporter/post pair) is
-         *     visible in the list itself (US-019, AC-045, AC-046).
+         *     visible in the list itself (US-019, AC-045, AC-046), and each entry shows the
+         *     reported content, reporter and reason (US-020, AC-047). Open to an admin or
+         *     moderator only; a regular member is refused (AC-048, NFR-006).
          */
         ModerationReportsResponse: {
             /** Reports */
-            reports: components["schemas"]["ReportPostResponse"][];
+            reports: components["schemas"]["ModerationReportRead"][];
         };
         /**
          * NotificationRead
@@ -1828,6 +1855,13 @@ export interface operations {
             };
             /** @description Sign in first. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only admins and moderators may access the moderation queue. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

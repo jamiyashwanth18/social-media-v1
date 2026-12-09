@@ -32,6 +32,7 @@ from app.models import User, UserSession
 from app.schemas import MemberRead
 
 ADMIN_ROLE = "admin"
+MODERATOR_ROLE = "moderator"
 USER_ROLE = "user"
 SESSION_LIFETIME = timedelta(hours=12)
 IDLE_TIMEOUT = timedelta(minutes=30)

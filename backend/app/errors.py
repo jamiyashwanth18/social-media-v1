@@ -89,3 +89,9 @@ REPLY_DELETE_NOT_PERMITTED = ApiError(
 
 # POST /posts/{id}/report (AC-045): no post exists with this id. Reuses POST_NOT_FOUND's
 # status and message; no separate constant is needed.
+
+# GET /moderation/reports (AC-048, NFR-006): the signed-in member is neither an admin
+# nor a moderator.
+MODERATION_ACCESS_FORBIDDEN = ApiError(
+    status.HTTP_403_FORBIDDEN, "Only admins and moderators may access the moderation queue."
+)
