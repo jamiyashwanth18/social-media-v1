@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
+import { AuthPrompt } from "@/blocks/auth-prompt";
 import { api } from "@/api/client";
 
 const { Button, Textarea, Label, Badge, Avatar, Empty } = UI;
@@ -642,29 +643,18 @@ export default function Screen() {
               {likeError ? <Notice>{likeError}</Notice> : null}
 
               {prompt ? (
-                <div
+                <AuthPrompt
+                  message={<>Reading is open to everyone. To {prompt} you need an account.</>}
+                  signInLabel="Sign in or join"
+                  onSignIn={() => navigate("sign-in")}
+                  onDismiss={() => setPrompt("")}
+                  dismissLabel="Keep reading"
                   className="velvet-in mt-6 flex flex-wrap items-center justify-between gap-3 p-4"
                   style={{ border: `1px solid ${line}`, borderRadius: brand.radius }}
-                >
-                  <p className="text-sm">
-                    Reading is open to everyone. To {prompt} you need an account.
-                  </p>
-                  <span className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      onClick={() => setPrompt("")}
-                      style={{ color: brand.neutralColor }}
-                    >
-                      Keep reading
-                    </Button>
-                    <Button
-                      onClick={() => navigate("sign-in")}
-                      style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
-                    >
-                      Sign in or join
-                    </Button>
-                  </span>
-                </div>
+                  messageClassName="text-sm"
+                  dismissStyle={{ color: brand.neutralColor }}
+                  signInStyle={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                />
               ) : null}
 
               {reporting && !isVisitor ? (

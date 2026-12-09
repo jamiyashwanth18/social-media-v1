@@ -111,6 +111,46 @@ describe("Profile public profile", () => {
   });
 });
 
+describe("Profile guest browsing (US-010)", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+  });
+
+  it("[AC-024] shows the public profile and posts to a logged-out visitor without asking them to sign in", async () => {
+    mockPublicProfile();
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Signed out" }));
+
+    expect(await screen.findByText("Noor Haddad")).toBeInTheDocument();
+    expect(screen.getByText("Third night in a row.")).toBeInTheDocument();
+    expect(screen.queryByText(/you need an account/)).not.toBeInTheDocument();
+  });
+
+  it("[AC-025] prompts a visitor to sign in before following, without leaving the profile", async () => {
+    mockPublicProfile();
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Signed out" }));
+    await screen.findByText("Noor Haddad");
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+
+    expect(
+      await screen.findByText(
+        "Reading is open to everyone. To follow Noor Haddad, you need an account.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalledWith("/users/{user_id}/follow", expect.anything());
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep reading" }));
+
+    expect(screen.getByText("Noor Haddad")).toBeInTheDocument();
+  });
+});
+
 describe("Profile follower and following counts", () => {
   beforeEach(() => {
     vi.mocked(api.GET).mockReset();

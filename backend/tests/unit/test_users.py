@@ -13,7 +13,15 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, _now, ensure_user, find_user, find_user_by_username, issue_session
+from app.auth import (
+    USER_ROLE,
+    _now,
+    current_user,
+    ensure_user,
+    find_user,
+    find_user_by_username,
+    issue_session,
+)
 from app.models import Follow, Post, UserSession
 from app.routers.feed import get_home_feed
 from app.routers.users import (
@@ -364,3 +372,29 @@ def test_ac008_delete_account_ends_every_active_session(db_session: Session) -> 
 
     sessions = db_session.scalars(select(UserSession).where(UserSession.user_id == user.id)).all()
     assert sessions == []
+
+
+# AC-024: a logged-out visitor can read a member's public profile and their posts,
+# neither route taking a signed-in caller.
+def test_ac024_get_profile_and_posts_are_public_to_a_logged_out_visitor(
+    db_session: Session,
+) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    _add_post(db_session, user.id, "visible to guests", age=timedelta(minutes=1))
+
+    profile = get_profile(username, db_session)
+    posts = get_profile_posts(username, db_session, page=1, page_size=20)
+
+    assert profile.username == username
+    assert [post.content for post in posts.posts] == ["visible to guests"]
+
+
+# AC-025: a logged-out visitor (no credentials) is refused before a follow is
+# recorded, since POST /users/{id}/follow depends on `current_user`.
+def test_ac025_current_user_rejects_a_logged_out_visitor(db_session: Session) -> None:
+    with pytest.raises(HTTPException) as excinfo:
+        current_user(None, db_session)
+
+    assert excinfo.value.status_code == 401

@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
-from app.routers.posts import create_post, create_reply
+from app.routers.posts import create_post, create_reply, list_replies
 from app.routers.replies import delete_reply
 from app.schemas import PostCreateRequest, ReplyCreateRequest
 
@@ -66,3 +66,15 @@ def test_ac041_delete_reply_rejects_a_non_owner(db_session: Session) -> None:
     from app.models import Reply
 
     assert db_session.get(Reply, reply.id) is not None
+
+
+# AC-024: a logged-out visitor can read a post's replies without being signed in.
+def test_ac024_list_replies_is_public_to_a_logged_out_visitor(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Read my replies."), db_session, owner)
+    create_reply(post.id, ReplyCreateRequest(text="Nice one"), db_session, owner)
+    create_reply(post.id, ReplyCreateRequest(text="Agreed"), db_session, owner)
+
+    result = list_replies(post.id, db_session)
+
+    assert {reply.content for reply in result.replies} == {"Nice one", "Agreed"}

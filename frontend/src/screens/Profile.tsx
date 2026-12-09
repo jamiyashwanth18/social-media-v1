@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { AuthPrompt } from "@/blocks/auth-prompt";
 import { api } from "@/api/client";
 import { clearSessionToken } from "@/lib/api";
 
@@ -503,47 +504,41 @@ export default function Screen() {
 
       {/* sign-in gate for visitors */}
       {signInPrompt && !signedIn && (
-        <div
+        <AuthPrompt
+          message={
+            <>
+              <AlertCircle
+                className="mr-2 inline h-4 w-4 align-[-3px]"
+                aria-hidden="true"
+                style={{ color: brand.accentColor }}
+              />
+              Reading is open to everyone. To follow {person.display_name}, you need an account.
+            </>
+          }
+          signInLabel="Sign in or register"
+          onSignIn={() => navigate("sign-in")}
+          onDismiss={() => setSignInPrompt(false)}
+          dismissLabel="Keep reading"
+          containerProps={{ "aria-live": "polite" }}
           className="velvet-rise mt-4 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
           style={{ ...panel, backgroundColor: SURFACE_HI }}
-          aria-live="polite"
-        >
-          <p className="text-[15px]">
-            <AlertCircle
-              className="mr-2 inline h-4 w-4 align-[-3px]"
-              aria-hidden="true"
-              style={{ color: brand.accentColor }}
-            />
-            Reading is open to everyone. To follow {person.display_name}, you need an account.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              onClick={() => navigate("sign-in")}
-              className={"min-h-[44px] px-5 font-medium " + focusCls}
-              style={{
-                backgroundColor: brand.accentColor,
-                color: brand.backgroundColor,
-                borderRadius: brand.radius,
-                ...focusStyle,
-              }}
-            >
-              Sign in or register
-            </Button>
-            <Button
-              onClick={() => setSignInPrompt(false)}
-              className={"min-h-[44px] px-4 " + focusCls}
-              style={{
-                backgroundColor: "transparent",
-                border: "1px solid " + HAIRLINE,
-                color: brand.neutralColor,
-                borderRadius: brand.radius,
-                ...focusStyle,
-              }}
-            >
-              Keep reading
-            </Button>
-          </div>
-        </div>
+          messageClassName="text-[15px]"
+          signInClassName={"min-h-[44px] px-5 font-medium " + focusCls}
+          signInStyle={{
+            backgroundColor: brand.accentColor,
+            color: brand.backgroundColor,
+            borderRadius: brand.radius,
+            ...focusStyle,
+          }}
+          dismissClassName={"min-h-[44px] px-4 " + focusCls}
+          dismissStyle={{
+            backgroundColor: "transparent",
+            border: "1px solid " + HAIRLINE,
+            color: brand.neutralColor,
+            borderRadius: brand.radius,
+            ...focusStyle,
+          }}
+        />
       )}
 
       {/* saved confirmation */}
