@@ -125,9 +125,10 @@ def get_post(
     db: DbSession,
     current: Annotated[User | None, Depends(current_user_optional)],
 ) -> PostRead:
-    """AC-017: the post `post_id`, public to signed-in members and visitors alike."""
+    """AC-017: the post `post_id`, public to signed-in members and visitors alike.
+    AC-049: a post an admin/moderator has removed is reported as not found."""
     post = db.get(Post, post_id)
-    if post is None:
+    if post is None or post.removed:
         raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
     return _post_read(db, post, current.id if current else None)
 

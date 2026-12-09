@@ -142,12 +142,20 @@ def get_profile_posts(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ProfilePostsResponse:
-    """AC-011, AC-012: `username`'s posts, newest first, paginated."""
+    """AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an
+    admin/moderator has removed no longer appears here."""
     user = _find_profile(db, username)
-    total = db.scalar(select(func.count()).select_from(Post).where(Post.user_id == user.id)) or 0
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(Post)
+            .where(Post.user_id == user.id, Post.removed.is_(False))
+        )
+        or 0
+    )
     posts = db.scalars(
         select(Post)
-        .where(Post.user_id == user.id)
+        .where(Post.user_id == user.id, Post.removed.is_(False))
         .order_by(Post.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

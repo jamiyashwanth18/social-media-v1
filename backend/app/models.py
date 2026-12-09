@@ -50,6 +50,7 @@ class Post(Base):
     content: Mapped[str] = mapped_column(String(2000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
     edited: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
+    removed: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
 
 
 class Reply(Base):
@@ -126,5 +127,6 @@ class Report(Base):
     post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
 
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_reports_user_post"),)

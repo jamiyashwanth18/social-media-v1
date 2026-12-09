@@ -7,14 +7,18 @@ neither, so the handler refuses them with MODERATION_ACCESS_FORBIDDEN.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.orm import Session
 
 from app.auth import ADMIN_ROLE, MODERATOR_ROLE, current_user
 from app.database import get_db
-from app.errors import MODERATION_ACCESS_FORBIDDEN, NOT_SIGNED_IN
+from app.errors import MODERATION_ACCESS_FORBIDDEN, NOT_SIGNED_IN, POST_NOT_FOUND
 from app.models import Post, Report, User
-from app.schemas import ModerationReportRead, ModerationReportsResponse
+from app.schemas import (
+    ModerationReportRead,
+    ModerationReportsResponse,
+    RemoveReportedPostResponse,
+)
 
 _MODERATION_ROLES = (ADMIN_ROLE, MODERATOR_ROLE)
 
@@ -60,7 +64,41 @@ def list_reports(
             reporter_username=username,
             reason=report.reason,
             created_at=report.created_at,
+            resolved=report.resolved,
         )
         for report, username, content in rows
     ]
     return ModerationReportsResponse(reports=reports)
+
+
+@router.post(
+    "/posts/{post_id}/remove",
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        MODERATION_ACCESS_FORBIDDEN.status_code: {
+            "description": MODERATION_ACCESS_FORBIDDEN.detail
+        },
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def remove_reported_post(
+    post_id: Annotated[str, Path()],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> RemoveReportedPostResponse:
+    """AC-049: removes the reported post so it no longer appears on profiles, feeds,
+    the explore timeline or search results, and marks its report resolved. Refused
+    with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+    a moderator (NFR-006).
+    """
+    if current.role not in _MODERATION_ROLES:
+        raise HTTPException(
+            MODERATION_ACCESS_FORBIDDEN.status_code, MODERATION_ACCESS_FORBIDDEN.detail
+        )
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    post.removed = True
+    db.query(Report).filter(Report.post_id == post_id).update({"resolved": True})
+    db.commit()
+    return RemoveReportedPostResponse(removed=True, resolved=True)

@@ -11,9 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import ADMIN_ROLE, MODERATOR_ROLE, USER_ROLE, ensure_user, find_user
-from app.models import Report
-from app.routers.moderation import list_reports
-from app.routers.posts import create_post, report_post
+from app.models import Post, Report
+from app.routers.moderation import list_reports, remove_reported_post
+from app.routers.posts import create_post, get_post, report_post
 from app.schemas import PostCreateRequest, ReportPostRequest
 
 
@@ -136,3 +136,69 @@ def test_ac048_regular_member_is_refused_the_queue(db_session: Session) -> None:
         list_reports(db_session, member)
 
     assert excinfo.value.status_code == 403
+
+
+# AC-049: an admin removes a reported post; it disappears from GET /posts/{id} and its
+# report is marked resolved.
+def test_ac049_admin_removes_reported_post_and_resolves_report(db_session: Session) -> None:
+    admin = _make_member(db_session, role=ADMIN_ROLE)
+    owner = _make_member(db_session)
+    reporter = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Spam content here"), db_session, owner)
+    report_post(post.id, ReportPostRequest(reason="spam"), db_session, reporter)
+
+    result = remove_reported_post(post.id, db_session, admin)
+
+    assert result.removed is True
+    assert result.resolved is True
+    stored_post = db_session.get(Post, post.id)
+    assert stored_post is not None
+    assert stored_post.removed is True
+    report = db_session.scalars(
+        select(Report).where(Report.user_id == reporter.id, Report.post_id == post.id)
+    ).first()
+    assert report is not None
+    assert report.resolved is True
+    with pytest.raises(HTTPException) as excinfo:
+        get_post(post.id, db_session, None)
+    assert excinfo.value.status_code == 404
+
+
+# AC-049: a moderator, not only an admin, can remove a reported post.
+def test_ac049_moderator_can_also_remove_reported_post(db_session: Session) -> None:
+    moderator = _make_member(db_session, role=MODERATOR_ROLE)
+    owner = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Banned content here"), db_session, owner)
+
+    result = remove_reported_post(post.id, db_session, moderator)
+
+    assert result.removed is True
+    stored_post = db_session.get(Post, post.id)
+    assert stored_post is not None
+    assert stored_post.removed is True
+
+
+# AC-049, NFR-006: a regular member is refused when attempting to remove a post, and
+# nothing changes.
+def test_ac049_regular_member_cannot_remove_a_post(db_session: Session) -> None:
+    member = _make_member(db_session)
+    owner = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Content under dispute"), db_session, owner)
+
+    with pytest.raises(HTTPException) as excinfo:
+        remove_reported_post(post.id, db_session, member)
+
+    assert excinfo.value.status_code == 403
+    stored_post = db_session.get(Post, post.id)
+    assert stored_post is not None
+    assert stored_post.removed is False
+
+
+# AC-049: removing a post that does not exist is reported as not found.
+def test_ac049_remove_unknown_post_is_not_found(db_session: Session) -> None:
+    admin = _make_member(db_session, role=ADMIN_ROLE)
+
+    with pytest.raises(HTTPException) as excinfo:
+        remove_reported_post(str(uuid4()), db_session, admin)
+
+    assert excinfo.value.status_code == 404

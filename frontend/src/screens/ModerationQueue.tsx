@@ -36,6 +36,8 @@ export default function Screen() {
   const [status, setStatus] = React.useState("loading");
   const [reports, setReports] = React.useState([]);
   const [failure, setFailure] = React.useState("");
+  const [removingId, setRemovingId] = React.useState("");
+  const [removeErrors, setRemoveErrors] = React.useState({});
 
   async function load() {
     setStatus("loading");
@@ -57,6 +59,23 @@ export default function Screen() {
   React.useEffect(() => {
     load();
   }, []);
+
+  async function removePost(report) {
+    setRemovingId(report.id);
+    setRemoveErrors((prev) => ({ ...prev, [report.id]: "" }));
+    const { error } = await api.POST("/moderation/posts/{post_id}/remove", {
+      params: { path: { post_id: report.postId } },
+    });
+    setRemovingId("");
+    if (error) {
+      setRemoveErrors((prev) => ({
+        ...prev,
+        [report.id]: error.detail || "The post could not be removed.",
+      }));
+      return;
+    }
+    setReports((prev) => prev.filter((r) => r.id !== report.id));
+  }
 
   return (
     <div
@@ -140,6 +159,23 @@ export default function Screen() {
                       {formatTime(r.createdAt)}
                     </span>
                   </p>
+                  <Button
+                    className="mt-4 min-h-11"
+                    onClick={() => removePost(r)}
+                    disabled={removingId === r.id}
+                    style={{
+                      backgroundColor: accent,
+                      color: brand.backgroundColor,
+                      borderRadius: brand.radius,
+                    }}
+                  >
+                    {removingId === r.id ? "Removing..." : "Remove post"}
+                  </Button>
+                  {removeErrors[r.id] ? (
+                    <p className="mt-2 text-sm" style={{ color: accent }}>
+                      {removeErrors[r.id]}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>

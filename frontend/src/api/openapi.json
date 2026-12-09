@@ -312,7 +312,7 @@
           "Users"
         ],
         "summary": "Get Profile Posts",
-        "description": "AC-011, AC-012: `username`'s posts, newest first, paginated.",
+        "description": "AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an\nadmin/moderator has removed no longer appears here.",
         "operationId": "get_profile_posts_users__username__posts_get",
         "parameters": [
           {
@@ -516,7 +516,7 @@
           "Posts"
         ],
         "summary": "Get Post",
-        "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.",
+        "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.\nAC-049: a post an admin/moderator has removed is reported as not found.",
         "operationId": "get_post_posts__post_id__get",
         "security": [
           {
@@ -1195,6 +1195,63 @@
         ]
       }
     },
+    "/moderation/posts/{post_id}/remove": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Remove Reported Post",
+        "description": "AC-049: removes the reported post so it no longer appears on profiles, feeds,\nthe explore timeline or search results, and marks its report resolved. Refused\nwith MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor\na moderator (NFR-006).",
+        "operationId": "remove_reported_post_moderation_posts__post_id__remove_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveReportedPostResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Only admins and moderators may access the moderation queue."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "tags": [
@@ -1565,6 +1622,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Createdat"
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": false
           }
         },
         "type": "object",
@@ -1576,7 +1638,7 @@
           "createdAt"
         ],
         "title": "ModerationReportRead",
-        "description": "One entry in the moderation queue (US-020, AC-047): the reported post's own\ncontent, who reported it, and any reason they gave."
+        "description": "One entry in the moderation queue (US-020, AC-047): the reported post's own\ncontent, who reported it, and any reason they gave. `resolved` is `True` once the\nreported post has been removed (US-021, AC-049)."
       },
       "ModerationReportsResponse": {
         "properties": {
@@ -1856,6 +1918,23 @@
         ],
         "title": "RegisterResponse",
         "description": "201 body of POST /auth/register: the new member, already signed in."
+      },
+      "RemoveReportedPostResponse": {
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "default": true
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "RemoveReportedPostResponse",
+        "description": "Body of POST /moderation/posts/{id}/remove: confirms the reported post was\nremoved from every profile, feed, the explore timeline and search results, and\nthat its report was marked resolved (US-021, AC-049)."
       },
       "RepliesResponse": {
         "properties": {

@@ -258,7 +258,8 @@ class ReportPostResponse(ApiModel):
 
 class ModerationReportRead(ApiModel):
     """One entry in the moderation queue (US-020, AC-047): the reported post's own
-    content, who reported it, and any reason they gave.
+    content, who reported it, and any reason they gave. `resolved` is `True` once the
+    reported post has been removed (US-021, AC-049).
     """
 
     id: str
@@ -267,6 +268,7 @@ class ModerationReportRead(ApiModel):
     reporter_username: str
     reason: str | None = None
     created_at: datetime
+    resolved: bool = False
 
 
 class ModerationReportsResponse(ApiModel):
@@ -278,6 +280,16 @@ class ModerationReportsResponse(ApiModel):
     """
 
     reports: list[ModerationReportRead]
+
+
+class RemoveReportedPostResponse(ApiModel):
+    """Body of POST /moderation/posts/{id}/remove: confirms the reported post was
+    removed from every profile, feed, the explore timeline and search results, and
+    that its report was marked resolved (US-021, AC-049).
+    """
+
+    removed: bool = True
+    resolved: bool = True
 
 
 class ExploreFeedResponse(ApiModel):

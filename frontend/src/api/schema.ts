@@ -144,7 +144,8 @@ export interface paths {
         };
         /**
          * Get Profile Posts
-         * @description AC-011, AC-012: `username`'s posts, newest first, paginated.
+         * @description AC-011, AC-012: `username`'s posts, newest first, paginated. AC-049: a post an
+         *     admin/moderator has removed no longer appears here.
          */
         get: operations["get_profile_posts_users__username__posts_get"];
         put?: never;
@@ -231,6 +232,7 @@ export interface paths {
         /**
          * Get Post
          * @description AC-017: the post `post_id`, public to signed-in members and visitors alike.
+         *     AC-049: a post an admin/moderator has removed is reported as not found.
          */
         get: operations["get_post_posts__post_id__get"];
         put?: never;
@@ -400,6 +402,29 @@ export interface paths {
         get: operations["list_reports_moderation_reports_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/posts/{post_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Reported Post
+         * @description AC-049: removes the reported post so it no longer appears on profiles, feeds,
+         *     the explore timeline or search results, and marks its report resolved. Refused
+         *     with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+         *     a moderator (NFR-006).
+         */
+        post: operations["remove_reported_post_moderation_posts__post_id__remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -630,7 +655,8 @@ export interface components {
         /**
          * ModerationReportRead
          * @description One entry in the moderation queue (US-020, AC-047): the reported post's own
-         *     content, who reported it, and any reason they gave.
+         *     content, who reported it, and any reason they gave. `resolved` is `True` once the
+         *     reported post has been removed (US-021, AC-049).
          */
         ModerationReportRead: {
             /** Id */
@@ -648,6 +674,11 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /**
+             * Resolved
+             * @default false
+             */
+            resolved: boolean;
         };
         /**
          * ModerationReportsResponse
@@ -819,6 +850,24 @@ export interface components {
             /** Token */
             token: string;
             user: components["schemas"]["MemberRead"];
+        };
+        /**
+         * RemoveReportedPostResponse
+         * @description Body of POST /moderation/posts/{id}/remove: confirms the reported post was
+         *     removed from every profile, feed, the explore timeline and search results, and
+         *     that its report was marked resolved (US-021, AC-049).
+         */
+        RemoveReportedPostResponse: {
+            /**
+             * Removed
+             * @default true
+             */
+            removed: boolean;
+            /**
+             * Resolved
+             * @default true
+             */
+            resolved: boolean;
         };
         /**
          * RepliesResponse
@@ -1866,6 +1915,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    remove_reported_post_moderation_posts__post_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveReportedPostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only admins and moderators may access the moderation queue. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
