@@ -14,11 +14,15 @@ Push to `main` to run `.github/workflows/deploy.yml`, or start a deployment from
 <!-- sdlc:auto:start rollback -->
 Redeploy the last good version from the platform's Deployment tab, or revert the offending commit on `main` — the workflow redeploys.
 
-**Last live version:** 48f25512948c (`48f2551`)
+**Last live version:** ccb2ec8058d0 (`ccb2ec8`)
 <!-- sdlc:auto:end rollback -->
 
 <!-- sdlc:auto:start recent-failures -->
-_No failed deployments recorded._
+| Date | Version | Summary |
+|---|---|---|
+| 2026-12-09 | f870cec2c776 | The deploy workflow did not finish successfully. Its log on GitHub says what stopped it. |
+| 2026-12-09 | 7dd66db3b632 | The deploy workflow did not finish successfully. Its log on GitHub says what stopped it. |
+| 2026-12-08 | b52357e7f3f6 | The deploy workflow did not finish successfully. Its log on GitHub says what stopped it. |
 <!-- sdlc:auto:end recent-failures -->
 
 ## Contacts and escalation
