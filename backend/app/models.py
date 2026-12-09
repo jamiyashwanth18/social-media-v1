@@ -49,3 +49,17 @@ class Post(Base):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     content: Mapped[str] = mapped_column(String(2000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
+class Follow(Base):
+    """One member following another (US-005): `follower_id` follows `followed_id`.
+    Counted fresh on every profile request (AC-013, AC-014), so a follow or unfollow
+    is reflected the moment the profile reloads.
+    """
+
+    __tablename__ = "follows"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    follower_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    followed_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)

@@ -154,7 +154,7 @@
           "Users"
         ],
         "summary": "Get Profile",
-        "description": "AC-011, AC-012: the public profile for `username`.",
+        "description": "AC-011, AC-012: the public profile for `username`. Follower/following counts\nare recomputed from the `follows` table on every call (AC-013, AC-014).",
         "operationId": "get_profile_users__username__get",
         "parameters": [
           {
@@ -182,6 +182,116 @@
           },
           "404": {
             "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}/follow": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Follow User",
+        "description": "AC-026: `current` follows the member named by `user_id`, if not already.\nAC-027: following one's own profile is rejected rather than silently accepted.",
+        "operationId": "follow_user_users__user_id__follow_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "400": {
+            "description": "You cannot follow your own profile."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Unfollow User",
+        "description": "AC-028: `current` unfollows the member named by `user_id`. AC-028 also rejects\nthe call when `current` was not already following them, rather than silently\nsucceeding.",
+        "operationId": "unfollow_user_users__user_id__follow_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "400": {
+            "description": "You are not following this member."
           },
           "422": {
             "description": "Validation Error",
@@ -267,6 +377,222 @@
         }
       }
     },
+    "/account/profile": {
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Edit Profile",
+        "description": "AC-015: updates `current`'s display name and bio. AC-016's bio-length check\nalready ran, in `EditProfileRequest` (schemas.py), before this body runs.",
+        "operationId": "edit_profile_account_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/posts": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Create Post",
+        "description": "AC-017, AC-018, AC-019: publishes `current`'s post.",
+        "operationId": "create_post_posts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Enter some text for your post. / Post text exceeds the 500 character limit."
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/posts/{post_id}": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Get Post",
+        "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.",
+        "operationId": "get_post_posts__post_id__get",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feed/home": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Get Home Feed",
+        "description": "AC-026: `current`'s home feed -- the posts of every member they follow, newest\nfirst, so a member's future posts appear here as soon as `current` follows them.",
+        "operationId": "get_home_feed_feed_home_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeFeedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -293,6 +619,43 @@
   },
   "components": {
     "schemas": {
+      "EditProfileRequest": {
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Displayname"
+          },
+          "bio": {
+            "type": "string",
+            "maxLength": 280,
+            "minLength": 1,
+            "title": "Bio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "displayName",
+          "bio"
+        ],
+        "title": "EditProfileRequest",
+        "description": "What a signed-in member submits to PATCH /account/profile (US-006, AC-015).\n\n`bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the\n`bio` field, before the route body runs (AC-016)."
+      },
+      "FollowResponse": {
+        "properties": {
+          "following": {
+            "type": "boolean",
+            "title": "Following"
+          }
+        },
+        "type": "object",
+        "required": [
+          "following"
+        ],
+        "title": "FollowResponse",
+        "description": "Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's\ncurrent state after the call (AC-014)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -305,6 +668,38 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HomeFeedResponse": {
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostRead"
+            },
+            "type": "array",
+            "title": "Posts"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "HomeFeedResponse",
+        "description": "Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --\nthe posts of every member they follow, newest first, so a new follow's future\nposts appear here (AC-026)."
       },
       "LoginRequest": {
         "properties": {
@@ -388,6 +783,20 @@
         "title": "MemberRead",
         "description": "A signed-in member, returned by registration and by GET /auth/me.\n\nNever includes the password or its hash: NFR-001 keeps it out of every response,\nnot only out of plain text."
       },
+      "PostCreateRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PostCreateRequest",
+        "description": "What a signed-in member submits to POST /posts (US-007).\n\nNo length or emptiness constraint here: AC-018 and AC-019 are each reported with\ntheir own message and a 400, not the generic 422 a Field constraint would produce,\nso the check runs in the route body instead."
+      },
       "PostRead": {
         "properties": {
           "id": {
@@ -411,7 +820,7 @@
           "createdAt"
         ],
         "title": "PostRead",
-        "description": "One post, as it appears in a member's public post list (AC-011)."
+        "description": "One post, as it appears in a member's public post list (AC-011) or right after\nit is published (AC-017)."
       },
       "ProfilePostsResponse": {
         "properties": {

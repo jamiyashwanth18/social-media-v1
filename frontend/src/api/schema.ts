@@ -96,12 +96,40 @@ export interface paths {
         };
         /**
          * Get Profile
-         * @description AC-011, AC-012: the public profile for `username`.
+         * @description AC-011, AC-012: the public profile for `username`. Follower/following counts
+         *     are recomputed from the `follows` table on every call (AC-013, AC-014).
          */
         get: operations["get_profile_users__username__get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow User
+         * @description AC-026: `current` follows the member named by `user_id`, if not already.
+         *     AC-027: following one's own profile is rejected rather than silently accepted.
+         */
+        post: operations["follow_user_users__user_id__follow_post"];
+        /**
+         * Unfollow User
+         * @description AC-028: `current` unfollows the member named by `user_id`. AC-028 also rejects
+         *     the call when `current` was not already following them, rather than silently
+         *     succeeding.
+         */
+        delete: operations["unfollow_user_users__user_id__follow_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -119,6 +147,88 @@ export interface paths {
          * @description AC-011, AC-012: `username`'s posts, newest first, paginated.
          */
         get: operations["get_profile_posts_users__username__posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Profile
+         * @description AC-015: updates `current`'s display name and bio. AC-016's bio-length check
+         *     already ran, in `EditProfileRequest` (schemas.py), before this body runs.
+         */
+        patch: operations["edit_profile_account_profile_patch"];
+        trace?: never;
+    };
+    "/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Post
+         * @description AC-017, AC-018, AC-019: publishes `current`'s post.
+         */
+        post: operations["create_post_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Post
+         * @description AC-017: the post `post_id`, public to signed-in members and visitors alike.
+         */
+        get: operations["get_post_posts__post_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feed/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home Feed
+         * @description AC-026: `current`'s home feed -- the posts of every member they follow, newest
+         *     first, so a member's future posts appear here as soon as `current` follows them.
+         */
+        get: operations["get_home_feed_feed_home_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -151,10 +261,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * EditProfileRequest
+         * @description What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
+         *
+         *     `bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the
+         *     `bio` field, before the route body runs (AC-016).
+         */
+        EditProfileRequest: {
+            /** Displayname */
+            displayName: string;
+            /** Bio */
+            bio: string;
+        };
+        /**
+         * FollowResponse
+         * @description Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's
+         *     current state after the call (AC-014).
+         */
+        FollowResponse: {
+            /** Following */
+            following: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HomeFeedResponse
+         * @description Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
+         *     the posts of every member they follow, newest first, so a new follow's future
+         *     posts appear here (AC-026).
+         */
+        HomeFeedResponse: {
+            /** Posts */
+            posts: components["schemas"]["PostRead"][];
+            /** Page */
+            page: number;
+            /** Pagesize */
+            pageSize: number;
+            /** Total */
+            total: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -202,8 +350,21 @@ export interface components {
             role: string;
         };
         /**
+         * PostCreateRequest
+         * @description What a signed-in member submits to POST /posts (US-007).
+         *
+         *     No length or emptiness constraint here: AC-018 and AC-019 are each reported with
+         *     their own message and a 400, not the generic 422 a Field constraint would produce,
+         *     so the check runs in the route body instead.
+         */
+        PostCreateRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
          * PostRead
-         * @description One post, as it appears in a member's public post list (AC-011).
+         * @description One post, as it appears in a member's public post list (AC-011) or right after
+         *     it is published (AC-017).
          */
         PostRead: {
             /** Id */
@@ -464,6 +625,96 @@ export interface operations {
             };
         };
     };
+    follow_user_users__user_id__follow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowResponse"];
+                };
+            };
+            /** @description You cannot follow your own profile. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_user_users__user_id__follow_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowResponse"];
+                };
+            };
+            /** @description You are not following this member. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_profile_posts_users__username__posts_get: {
         parameters: {
             query?: {
@@ -489,6 +740,170 @@ export interface operations {
             };
             /** @description No profile exists for this username. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_profile_account_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_post_posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Enter some text for your post. / Post text exceeds the 500 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_post_posts__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_feed_feed_home_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFeedResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

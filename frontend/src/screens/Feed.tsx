@@ -6,6 +6,7 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const { Button, Textarea, Label, Avatar, Tabs, Empty } = UI;
 
@@ -152,6 +153,13 @@ const EXPLORE_POSTS = [
   },
 ];
 
+// Readable clock time for a freshly published post's `createdAt` (AC-017).
+function formatTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 function alpha(hex, a) {
   const h = String(hex).replace("#", "");
   const full =
@@ -254,6 +262,7 @@ export default function Screen() {
   const [mine, setMine] = React.useState([]);
   const [newId, setNewId] = React.useState(null);
   const [posted, setPosted] = React.useState(false);
+  const [posting, setPosting] = React.useState(false);
   const [shown, setShown] = React.useState({ home: PAGE, explore: PAGE });
   const [prompt, setPrompt] = React.useState(null);
   const area = React.useRef(null);
@@ -272,12 +281,14 @@ export default function Screen() {
     e.preventDefault();
     const text = draft.trim();
     if (!text) {
+      // AC-019: an empty post is rejected before it ever reaches the API.
       setError("Write something first. An empty thought will not post.");
       setPosted(false);
       if (area.current) area.current.focus();
       return;
     }
     if (text.length > CHAR_LIMIT) {
+      // AC-018: over the ~500 character limit, rejected before it reaches the API.
       setError(
         "You are " +
           (text.length - CHAR_LIMIT) +
@@ -286,18 +297,36 @@ export default function Screen() {
       setPosted(false);
       return;
     }
-    const id = "p-" + (9000 + mine.length);
-    setMine(
-      [
-        { id: id, name: ME.name, handle: ME.handle, time: "now", likes: 0, replies: 0, body: text },
-      ].concat(mine),
-    );
-    setNewId(id);
-    setDraft("");
-    setError("");
-    setPosted(true);
-    setTab("home");
-    setState("ready");
+    setPosting(true);
+    (async () => {
+      const { data, error: apiError } = await api.POST("/posts", { body: { text } });
+      setPosting(false);
+      if (apiError || !data) {
+        setError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        setPosted(false);
+        return;
+      }
+      // AC-017: published, shown with the time it was created.
+      setMine(
+        [
+          {
+            id: data.id,
+            name: ME.name,
+            handle: ME.handle,
+            time: formatTime(data.createdAt),
+            likes: 0,
+            replies: 0,
+            body: data.content,
+          },
+        ].concat(mine),
+      );
+      setNewId(data.id);
+      setDraft("");
+      setError("");
+      setPosted(true);
+      setTab("home");
+      setState("ready");
+    })();
   }
 
   function refresh() {
@@ -431,7 +460,7 @@ export default function Screen() {
                 </div>
                 <Button
                   type="submit"
-                  disabled={over}
+                  disabled={over || posting}
                   className="min-h-11 px-6"
                   style={{
                     backgroundColor: over ? t.raised : t.accent,
@@ -439,7 +468,7 @@ export default function Screen() {
                     borderRadius: brand.radius,
                   }}
                 >
-                  Post thought
+                  {posting ? "Posting…" : "Post thought"}
                 </Button>
               </div>
             </form>

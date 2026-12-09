@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import Profile from "./Profile";
 
 vi.mock("@/api/client", () => ({
-  api: { GET: vi.fn(), POST: vi.fn() },
+  api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 
 function renderScreen() {
@@ -100,6 +100,210 @@ describe("Profile public profile", () => {
       screen.getByText("Night-shift radiographer in Leeds. I keep notes on the quiet hours."),
     ).toBeInTheDocument();
     expect(await screen.findByText("Third night in a row.")).toBeInTheDocument();
+  });
+});
+
+describe("Profile follower and following counts", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  function countFor(label: string) {
+    return screen.getByText(label).previousElementSibling?.textContent;
+  }
+
+  it("[AC-013] shows the follower count and following count from the profile endpoint", async () => {
+    vi.mocked(api.GET).mockImplementation(async (path: string) => {
+      if (path === "/users/{username}")
+        return {
+          data: { ...PROFILE, followersCount: 3, followingCount: 2 },
+          error: undefined,
+        };
+      if (path === "/users/{username}/posts") return { data: POSTS, error: undefined };
+      return { data: undefined, error: undefined };
+    });
+
+    renderScreen();
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("3");
+    expect(countFor("Following")).toBe("2");
+  });
+
+  it("[AC-014] reflects updated follower and following counts after the profile reloads", async () => {
+    vi.mocked(api.GET)
+      .mockImplementationOnce(async () => ({
+        data: { ...PROFILE, followersCount: 3, followingCount: 2 },
+        error: undefined,
+      }))
+      .mockImplementationOnce(async () => ({ data: POSTS, error: undefined }))
+      .mockImplementation(async (path: string) => {
+        if (path === "/users/{username}")
+          return {
+            data: { ...PROFILE, followersCount: 4, followingCount: 1 },
+            error: undefined,
+          };
+        if (path === "/users/{username}/posts") return { data: POSTS, error: undefined };
+        return { data: undefined, error: undefined };
+      });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <Profile />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("3");
+    expect(countFor("Following")).toBe("2");
+
+    unmount();
+    renderScreen();
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("4");
+    expect(countFor("Following")).toBe("1");
+  });
+});
+
+describe("Profile follow control", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    mockPublicProfile();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-026] follows the member and increases the follower count", async () => {
+    vi.mocked(api.POST).mockResolvedValue({ data: { following: true }, error: undefined });
+
+    renderScreen();
+
+    await screen.findByText("Noor Haddad");
+    expect(screen.getByText("1,284")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+
+    expect(api.POST).toHaveBeenCalledWith("/users/{user_id}/follow", {
+      params: { path: { user_id: "member-noorhaddad" } },
+    });
+    expect(await screen.findByRole("button", { name: /following/i })).toBeInTheDocument();
+    expect(await screen.findByText("1,285")).toBeInTheDocument();
+  });
+
+  it("[AC-028] unfollows the member and decreases the follower count", async () => {
+    vi.mocked(api.POST).mockResolvedValue({ data: { following: true }, error: undefined });
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: { following: false },
+      response: new Response(),
+    });
+
+    renderScreen();
+
+    await screen.findByText("Noor Haddad");
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await screen.findByRole("button", { name: /following/i });
+    expect(await screen.findByText("1,285")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /following/i }));
+
+    expect(api.DELETE).toHaveBeenCalledWith("/users/{user_id}/follow", {
+      params: { path: { user_id: "member-noorhaddad" } },
+    });
+    expect(await screen.findByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(await screen.findByText("1,284")).toBeInTheDocument();
+  });
+
+  it("[AC-027] hides the follow control on the member's own profile", async () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalledWith("/users/{user_id}/follow", expect.anything());
+  });
+});
+
+describe("Profile edit form", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+    mockPublicProfile();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-015] saves the display name and bio and shows them on the public profile", async () => {
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { ...PROFILE, displayName: "Noor J.", bio: "Updated bio." },
+      response: new Response(),
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Display name"), {
+      target: { value: "Noor J." },
+    });
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "Updated bio." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(api.PATCH).toHaveBeenCalledWith("/account/profile", {
+      body: { displayName: "Noor J.", bio: "Updated bio." },
+    });
+    expect(await screen.findByText("Noor J.")).toBeInTheDocument();
+    expect(screen.getByText("Updated bio.")).toBeInTheDocument();
+  });
+
+  it("[AC-016] rejects a bio longer than the allowed length before it is sent", async () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "A".repeat(170) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Your bio is 170 characters. Trim it to 160 or fewer."),
+    ).toBeInTheDocument();
+    expect(api.PATCH).not.toHaveBeenCalled();
+  });
+
+  it("[AC-016] tells the member the bio is too long when the server rejects it", async () => {
+    vi.mocked(api.PATCH).mockResolvedValue({
+      error: {
+        detail: [
+          {
+            loc: ["body", "bio"],
+            msg: "String should have at most 280 characters",
+            type: "string_too_long",
+          },
+        ],
+      },
+      response: new Response(),
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "A long enough bio that still passes the client-side check." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(api.PATCH).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Your bio is too long. Shorten it and save again."),
+    ).toBeInTheDocument();
   });
 });
 

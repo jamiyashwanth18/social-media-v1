@@ -84,6 +84,17 @@ class LogoutResponse(ApiModel):
     revoked: bool = True
 
 
+class EditProfileRequest(ApiModel):
+    """What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
+
+    `bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the
+    `bio` field, before the route body runs (AC-016).
+    """
+
+    display_name: str = Field(min_length=1, max_length=100)
+    bio: str = Field(min_length=1, max_length=280)
+
+
 class ProfileResponse(ApiModel):
     """Body of GET /users/{username}: the public profile (US-004, US-005), visible to a
     signed-in member and a logged-out visitor alike (AC-011, AC-012).
@@ -96,8 +107,29 @@ class ProfileResponse(ApiModel):
     following_count: int
 
 
+class FollowResponse(ApiModel):
+    """Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's
+    current state after the call (AC-014).
+    """
+
+    following: bool
+
+
+class PostCreateRequest(ApiModel):
+    """What a signed-in member submits to POST /posts (US-007).
+
+    No length or emptiness constraint here: AC-018 and AC-019 are each reported with
+    their own message and a 400, not the generic 422 a Field constraint would produce,
+    so the check runs in the route body instead.
+    """
+
+    text: str
+
+
 class PostRead(ApiModel):
-    """One post, as it appears in a member's public post list (AC-011)."""
+    """One post, as it appears in a member's public post list (AC-011) or right after
+    it is published (AC-017).
+    """
 
     id: str
     content: str
@@ -107,6 +139,18 @@ class PostRead(ApiModel):
 class ProfilePostsResponse(ApiModel):
     """Body of GET /users/{username}/posts: the member's posts, paginated (AC-011,
     AC-012).
+    """
+
+    posts: list[PostRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class HomeFeedResponse(ApiModel):
+    """Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
+    the posts of every member they follow, newest first, so a new follow's future
+    posts appear here (AC-026).
     """
 
     posts: list[PostRead]

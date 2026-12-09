@@ -38,6 +38,12 @@ const ME = {
 // whichever member's profile the app opens.
 const MEMBER_USERNAME = "noorhaddad";
 
+// AC-026, AC-027: POST /users/{id}/follow takes the member's id, which GET
+// /users/{username} does not return. This stands in for that id until the profile is
+// opened from a real member link that carries it, the same way MEMBER_USERNAME stands
+// in for the username above.
+const MEMBER_USER_ID = "member-noorhaddad";
+
 const MY_POSTS = [
   {
     id: "p-114",
@@ -187,7 +193,10 @@ export default function Screen() {
     setEditing(true);
   }
 
-  function saveProfile(e) {
+  // AC-015: saves the display name and bio through PATCH /account/profile. AC-016: a
+  // bio over the allowed length is rejected and the member is told it is too long,
+  // whether that is caught here or by the server.
+  async function saveProfile(e) {
     e.preventDefault();
     const next = {};
     if (!form.display_name.trim())
@@ -197,7 +206,15 @@ export default function Screen() {
         "Your bio is " + form.bio.length + " characters. Trim it to " + BIO_MAX + " or fewer.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    setProfile({ display_name: form.display_name.trim(), bio: form.bio.trim() });
+    setSaved(false);
+    const { data, error } = await api.PATCH("/account/profile", {
+      body: { displayName: form.display_name.trim(), bio: form.bio.trim() },
+    });
+    if (error || !data) {
+      setErrors({ bio: "Your bio is too long. Shorten it and save again." });
+      return;
+    }
+    setProfile({ display_name: data.displayName, bio: data.bio });
     setEditing(false);
     setSaved(true);
   }
@@ -210,13 +227,31 @@ export default function Screen() {
     navigate("sign-in");
   }
 
-  function onFollowClick() {
+  // AC-026: follows the member through POST /users/{id}/follow, then reflects the
+  // follow and the incremented follower count. AC-027: this is never reached on the
+  // member's own profile, since the follow control does not render there (isOwn below).
+  // AC-028: unfollows the member through DELETE /users/{id}/follow, then reflects the
+  // unfollow and the decremented follower count.
+  async function onFollowClick() {
     if (!signedIn) {
       setSignInPrompt(true);
       return;
     }
-    setIsFollowing((f) => !f);
-    setMemberFollowers((n) => (isFollowing ? n - 1 : n + 1));
+    if (isFollowing) {
+      const { data, error } = await api.DELETE("/users/{user_id}/follow", {
+        params: { path: { user_id: MEMBER_USER_ID } },
+      });
+      if (error || !data) return;
+      setIsFollowing(false);
+      setMemberFollowers((n) => n - 1);
+      return;
+    }
+    const { data, error } = await api.POST("/users/{user_id}/follow", {
+      params: { path: { user_id: MEMBER_USER_ID } },
+    });
+    if (error || !data) return;
+    setIsFollowing(true);
+    setMemberFollowers((n) => n + 1);
   }
 
   const css =
