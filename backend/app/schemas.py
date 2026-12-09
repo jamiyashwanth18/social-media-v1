@@ -233,6 +233,38 @@ class DeleteReplyResponse(ApiModel):
     deleted: bool = True
 
 
+class ReportPostRequest(ApiModel):
+    """What a signed-in member submits to POST /posts/{id}/report (US-019, AC-045).
+
+    `reason` is optional: a report with no reason is still recorded (AC-045).
+    """
+
+    reason: str | None = None
+
+
+class ReportPostResponse(ApiModel):
+    """Body of POST /posts/{id}/report: confirms the report was recorded for the post,
+    by the reporting member, with the reason they gave (US-019, AC-045). Reporting the
+    same post again returns the same confirmation without duplicating it in the
+    moderation queue (AC-046).
+    """
+
+    id: str
+    post_id: str
+    reporter_username: str
+    reason: str | None = None
+    created_at: datetime
+
+
+class ModerationReportsResponse(ApiModel):
+    """Body of GET /moderation/reports: the moderation queue -- every recorded report,
+    newest first, so AC-046's deduplication (one report per reporter/post pair) is
+    visible in the list itself (US-019, AC-045, AC-046).
+    """
+
+    reports: list[ReportPostResponse]
+
+
 class ExploreFeedResponse(ApiModel):
     """Body of GET /feed/explore: the public explore timeline, paginated 20 per page
     (US-014, AC-034) -- recent posts from across the service, newest first regardless of

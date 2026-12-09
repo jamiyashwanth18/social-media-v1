@@ -86,3 +86,6 @@ REPLY_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No reply exists with this
 REPLY_DELETE_NOT_PERMITTED = ApiError(
     status.HTTP_403_FORBIDDEN, "You are not permitted to delete this reply."
 )
+
+# POST /posts/{id}/report (AC-045): no post exists with this id. Reuses POST_NOT_FOUND's
+# status and message; no separate constant is needed.

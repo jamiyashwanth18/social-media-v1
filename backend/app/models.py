@@ -93,3 +93,20 @@ class Like(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
 
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_likes_user_post"),)
+
+
+class Report(Base):
+    """One member's report of a post (US-019): `user_id` has reported `post_id`, with an
+    optional `reason`. Unique per pair, so reporting the same post twice only ever
+    records one row in the moderation queue (AC-046).
+    """
+
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_reports_user_post"),)

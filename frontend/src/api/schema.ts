@@ -298,6 +298,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{post_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Post
+         * @description AC-045, AC-046: records `current`'s report of `post_id`, deduplicated per
+         *     reporter, and adds it to the moderation queue.
+         */
+        post: operations["report_post_posts__post_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/replies/{reply_id}": {
         parameters: {
             query?: never;
@@ -354,6 +375,26 @@ export interface paths {
          *     member (no `current_user` dependency).
          */
         get: operations["get_explore_feed_feed_explore_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.
+         */
+        get: operations["list_reports_moderation_reports_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -528,6 +569,16 @@ export interface components {
             role: string;
         };
         /**
+         * ModerationReportsResponse
+         * @description Body of GET /moderation/reports: the moderation queue -- every recorded report,
+         *     newest first, so AC-046's deduplication (one report per reporter/post pair) is
+         *     visible in the list itself (US-019, AC-045, AC-046).
+         */
+        ModerationReportsResponse: {
+            /** Reports */
+            reports: components["schemas"]["ReportPostResponse"][];
+        };
+        /**
          * PostCreateRequest
          * @description What a signed-in member submits to POST /posts (US-007).
          *
@@ -681,6 +732,38 @@ export interface components {
             username: string;
             /** Content */
             content: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * ReportPostRequest
+         * @description What a signed-in member submits to POST /posts/{id}/report (US-019, AC-045).
+         *
+         *     `reason` is optional: a report with no reason is still recorded (AC-045).
+         */
+        ReportPostRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * ReportPostResponse
+         * @description Body of POST /posts/{id}/report: confirms the report was recorded for the post,
+         *     by the reporting member, with the reason they gave (US-019, AC-045). Reporting the
+         *     same post again returns the same confirmation without duplicating it in the
+         *     moderation queue (AC-046).
+         */
+        ReportPostResponse: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Reporterusername */
+            reporterUsername: string;
+            /** Reason */
+            reason?: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -1457,6 +1540,55 @@ export interface operations {
             };
         };
     };
+    report_post_posts__post_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_reply_replies__reply_id__delete: {
         parameters: {
             query?: never;
@@ -1577,6 +1709,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_reports_moderation_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationReportsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

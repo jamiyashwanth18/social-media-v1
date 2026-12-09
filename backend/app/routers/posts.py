@@ -25,7 +25,7 @@ from app.errors import (
     POST_TEXT_TOO_LONG,
     REPLY_TEXT_TOO_LONG,
 )
-from app.models import Like, Post, Reply, User
+from app.models import Like, Post, Reply, Report, User
 from app.schemas import (
     DeletePostResponse,
     PostCreateRequest,
@@ -34,6 +34,8 @@ from app.schemas import (
     RepliesResponse,
     ReplyCreateRequest,
     ReplyRead,
+    ReportPostRequest,
+    ReportPostResponse,
 )
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -277,6 +279,50 @@ def like_post(
         db.add(Like(id=str(uuid4()), user_id=current.id, post_id=post.id, created_at=_now()))
         db.commit()
     return _post_read(db, post, current.id)
+
+
+@router.post(
+    "/{post_id}/report",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def report_post(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    body: ReportPostRequest,
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> ReportPostResponse:
+    """AC-045, AC-046: records `current`'s report of `post_id`, deduplicated per
+    reporter, and adds it to the moderation queue."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    reason = body.reason.strip() if body.reason else None
+    reason = reason or None
+    existing = db.scalars(
+        select(Report).where(Report.user_id == current.id, Report.post_id == post.id)
+    ).first()
+    if existing is None:
+        existing = Report(
+            id=str(uuid4()),
+            user_id=current.id,
+            post_id=post.id,
+            reason=reason,
+            created_at=_now(),
+        )
+        db.add(existing)
+        db.commit()
+        db.refresh(existing)
+    return ReportPostResponse(
+        id=existing.id,
+        post_id=existing.post_id,
+        reporter_username=current.username,
+        reason=existing.reason,
+        created_at=existing.created_at,
+    )
 
 
 @router.delete(

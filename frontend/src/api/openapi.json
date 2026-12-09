@@ -915,6 +915,72 @@
         }
       }
     },
+    "/posts/{post_id}/report": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Report Post",
+        "description": "AC-045, AC-046: records `current`'s report of `post_id`, deduplicated per\nreporter, and adds it to the moderation queue.",
+        "operationId": "report_post_posts__post_id__report_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPostResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/replies/{reply_id}": {
       "delete": {
         "tags": [
@@ -1094,6 +1160,36 @@
             }
           }
         }
+      }
+    },
+    "/moderation/reports": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "List Reports",
+        "description": "AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.",
+        "operationId": "list_reports_moderation_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationReportsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/health": {
@@ -1354,6 +1450,23 @@
         "title": "MemberRead",
         "description": "A signed-in member, returned by registration and by GET /auth/me.\n\nNever includes the password or its hash: NFR-001 keeps it out of every response,\nnot only out of plain text."
       },
+      "ModerationReportsResponse": {
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ReportPostResponse"
+            },
+            "type": "array",
+            "title": "Reports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reports"
+        ],
+        "title": "ModerationReportsResponse",
+        "description": "Body of GET /moderation/reports: the moderation queue -- every recorded report,\nnewest first, so AC-046's deduplication (one report per reporter/post pair) is\nvisible in the list itself (US-019, AC-045, AC-046)."
+      },
       "PostCreateRequest": {
         "properties": {
           "text": {
@@ -1613,6 +1726,65 @@
         ],
         "title": "ReplyRead",
         "description": "One reply, as it appears under a post's reply list (AC-038): shows the replying\nmember's username and the time it was created."
+      },
+      "ReportPostRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "ReportPostRequest",
+        "description": "What a signed-in member submits to POST /posts/{id}/report (US-019, AC-045).\n\n`reason` is optional: a report with no reason is still recorded (AC-045)."
+      },
+      "ReportPostResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "postId": {
+            "type": "string",
+            "title": "Postid"
+          },
+          "reporterUsername": {
+            "type": "string",
+            "title": "Reporterusername"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "postId",
+          "reporterUsername",
+          "createdAt"
+        ],
+        "title": "ReportPostResponse",
+        "description": "Body of POST /posts/{id}/report: confirms the report was recorded for the post,\nby the reporting member, with the reason they gave (US-019, AC-045). Reporting the\nsame post again returns the same confirmation without duplicating it in the\nmoderation queue (AC-046)."
       },
       "ValidationError": {
         "properties": {

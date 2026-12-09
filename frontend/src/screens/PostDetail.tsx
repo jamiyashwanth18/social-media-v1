@@ -150,6 +150,7 @@ export default function Screen() {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [reporting, setReporting] = React.useState(false);
   const [reported, setReported] = React.useState(false);
+  const [reportError, setReportError] = React.useState("");
   const [prompt, setPrompt] = React.useState("");
 
   const isAuthor = mode === "author";
@@ -275,6 +276,20 @@ export default function Screen() {
       setReply("");
       setReplyError("");
     })();
+  };
+
+  const submitReport = async (values) => {
+    const reason = values.detail ? `${values.reason} — ${values.detail}` : values.reason;
+    const { error: apiError } = await api.POST("/posts/{post_id}/report", {
+      params: { path: { post_id: POST.id } },
+      body: { reason: reason || undefined },
+    });
+    if (apiError) {
+      setReportError(apiError.detail || "Something went wrong. Try again.");
+      return;
+    }
+    setReportError("");
+    setReported(true);
   };
 
   const css = `
@@ -666,13 +681,21 @@ export default function Screen() {
                     {POST.author.name} is not told who reported.
                   </p>
                   <div className="mt-4">
-                    <DataForm
-                      fields={REPORT_FIELDS}
-                      submitLabel="Send report"
-                      successMessage="Report sent. A moderator will look at it and you can keep reading in the meantime."
-                      onSubmit={() => setReported(true)}
-                    />
+                    {reported ? (
+                      <p role="status" className="text-sm" style={{ color: brand.neutralColor }}>
+                        Report sent. A moderator will look at it and you can keep reading in the
+                        meantime.
+                      </p>
+                    ) : (
+                      <DataForm
+                        fields={REPORT_FIELDS}
+                        submitLabel="Send report"
+                        successMessage=""
+                        onSubmit={submitReport}
+                      />
+                    )}
                   </div>
+                  {reportError ? <Notice>{reportError}</Notice> : null}
                   <div className="mt-3">
                     <Button
                       variant="ghost"

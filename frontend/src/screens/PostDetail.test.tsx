@@ -436,3 +436,96 @@ describe("PostDetail reply delete controls", () => {
     expect(api.DELETE).not.toHaveBeenCalled();
   });
 });
+
+describe("PostDetail report controls", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+  });
+
+  it("[AC-045] records the report with the reason given and shows confirmation it was submitted", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: {
+        id: "rep_1",
+        postId: "p_4821",
+        reporterUsername: "maren",
+        reason: "Spam or a scam — Looks automated.",
+        createdAt: "2026-12-08T12:00:00Z",
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report this post" }));
+
+    fireEvent.change(screen.getByLabelText("Anything the moderator should know (optional)"), {
+      target: { value: "Looks automated." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.POST).toHaveBeenCalledWith("/posts/{post_id}/report", {
+      params: { path: { post_id: "p_4821" } },
+      body: { reason: "Spam or a scam — Looks automated." },
+    });
+    expect(
+      await screen.findByText(
+        "Report sent. A moderator will look at it and you can keep reading in the meantime.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-046] once the post has been reported, reopening the menu offers no way to report it again", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: {
+        id: "rep_1",
+        postId: "p_4821",
+        reporterUsername: "maren",
+        reason: "Spam or a scam",
+        createdAt: "2026-12-08T12:00:00Z",
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report this post" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(api.POST).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+
+    expect(
+      screen.getByText("You reported this post on 8 December. A moderator has it in the queue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Report this post" })).not.toBeInTheDocument();
+
+    expect(api.POST).toHaveBeenCalledTimes(1);
+  });
+
+  it("[AC-045] shows the server's error message when the report submission fails", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: undefined,
+      error: { detail: "Something went wrong. Try again." },
+      response: new Response(null, { status: 500 }),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report this post" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+  });
+});
