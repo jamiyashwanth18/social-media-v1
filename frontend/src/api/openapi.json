@@ -518,6 +518,11 @@
         "summary": "Get Post",
         "description": "AC-017: the post `post_id`, public to signed-in members and visitors alike.",
         "operationId": "get_post_posts__post_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "post_id",
@@ -783,6 +788,116 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts/{post_id}/like": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Like Post",
+        "description": "AC-035, AC-037: records `current`'s like of `post_id`, idempotent per member --\nliking the same post twice only counts once.",
+        "operationId": "like_post_posts__post_id__like_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Unlike Post",
+        "description": "AC-036: removes `current`'s like from `post_id`, if one exists.",
+        "operationId": "unlike_post_posts__post_id__like_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
           },
           "404": {
             "description": "No post exists with this id."
@@ -1215,6 +1330,16 @@
             "type": "boolean",
             "title": "Edited",
             "default": false
+          },
+          "likeCount": {
+            "type": "integer",
+            "title": "Likecount",
+            "default": 0
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "title": "Likedbyme",
+            "default": false
           }
         },
         "type": "object",
@@ -1224,7 +1349,7 @@
           "createdAt"
         ],
         "title": "PostRead",
-        "description": "One post, as it appears in a member's public post list (AC-011), right after it\nis published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is\n`True` once the owner has changed its text."
+        "description": "One post, as it appears in a member's public post list (AC-011), right after it\nis published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is\n`True` once the owner has changed its text. `like_count` is how many members have\nliked it and `liked_by_me` is whether the caller is one of them (US-015, AC-035,\nAC-036), `False` and unaffected for a logged-out visitor."
       },
       "ProfilePostsResponse": {
         "properties": {

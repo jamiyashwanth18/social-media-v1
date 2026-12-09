@@ -137,13 +137,17 @@ class PostCreateRequest(ApiModel):
 class PostRead(ApiModel):
     """One post, as it appears in a member's public post list (AC-011), right after it
     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
-    `True` once the owner has changed its text.
+    `True` once the owner has changed its text. `like_count` is how many members have
+    liked it and `liked_by_me` is whether the caller is one of them (US-015, AC-035,
+    AC-036), `False` and unaffected for a logged-out visitor.
     """
 
     id: str
     content: str
     created_at: datetime
     edited: bool = False
+    like_count: int = 0
+    liked_by_me: bool = False
 
 
 class PostEditRequest(ApiModel):

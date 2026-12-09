@@ -5,15 +5,19 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
+from app.models import Like
 from app.routers.posts import (
     MAX_POST_LENGTH,
     create_post,
     delete_post,
     edit_post,
     get_post,
+    like_post,
+    unlike_post,
     validate_post_text,
 )
 from app.schemas import PostCreateRequest, PostEditRequest
@@ -140,7 +144,7 @@ def test_ac022_delete_post_removes_the_post(db_session: Session) -> None:
 
     assert result.deleted is True
     with pytest.raises(HTTPException) as excinfo:
-        get_post(post.id, db_session)
+        get_post(post.id, db_session, None)
     assert excinfo.value.status_code == 404
 
 
@@ -165,4 +169,72 @@ def test_ac023_delete_post_rejects_a_non_owner(db_session: Session) -> None:
         delete_post(post.id, db_session, other)
 
     assert excinfo.value.status_code == 403
-    assert get_post(post.id, db_session).id == post.id
+    assert get_post(post.id, db_session, None).id == post.id
+
+
+# AC-035: liking a post not yet liked raises its like count by one and marks it as
+# liked by the caller.
+def test_ac035_like_post_raises_count_and_marks_liked(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    liker = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Worth a like."), db_session, owner)
+
+    result = like_post(post.id, db_session, liker)
+
+    assert result.like_count == 1
+    assert result.liked_by_me is True
+
+
+# AC-035: liking a post that does not exist is reported as not found and no like is
+# recorded.
+def test_ac035_like_post_raises_post_not_found_for_an_unknown_id(db_session: Session) -> None:
+    liker = _make_member(db_session)
+
+    with pytest.raises(HTTPException) as excinfo:
+        like_post(str(uuid4()), db_session, liker)
+
+    assert excinfo.value.status_code == 404
+
+
+# AC-036: removing a like from a previously liked post lowers its like count by one
+# and the post no longer shows as liked by the caller.
+def test_ac036_unlike_post_lowers_count_and_unmarks_liked(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    liker = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Liked, then not."), db_session, owner)
+    like_post(post.id, db_session, liker)
+
+    result = unlike_post(post.id, db_session, liker)
+
+    assert result.like_count == 0
+    assert result.liked_by_me is False
+
+
+# AC-036: removing a like that was never given leaves the like count unchanged and
+# does not error.
+def test_ac036_unlike_post_never_liked_leaves_count_unchanged(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    other = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Never liked."), db_session, owner)
+
+    result = unlike_post(post.id, db_session, other)
+
+    assert result.like_count == 0
+    assert result.liked_by_me is False
+
+
+# AC-037: liking the same post twice only counts the like once.
+def test_ac037_like_post_twice_counts_once(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    liker = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Double tap."), db_session, owner)
+
+    like_post(post.id, db_session, liker)
+    result = like_post(post.id, db_session, liker)
+
+    assert result.like_count == 1
+    assert result.liked_by_me is True
+    likes = db_session.scalars(
+        select(Like).where(Like.user_id == liker.id, Like.post_id == post.id)
+    ).all()
+    assert len(likes) == 1

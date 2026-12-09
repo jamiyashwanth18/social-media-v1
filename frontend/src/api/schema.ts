@@ -273,6 +273,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{post_id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Like Post
+         * @description AC-035, AC-037: records `current`'s like of `post_id`, idempotent per member --
+         *     liking the same post twice only counts once.
+         */
+        post: operations["like_post_posts__post_id__like_post"];
+        /**
+         * Unlike Post
+         * @description AC-036: removes `current`'s like from `post_id`, if one exists.
+         */
+        delete: operations["unlike_post_posts__post_id__like_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/feed/home": {
         parameters: {
             query?: never;
@@ -499,7 +524,9 @@ export interface components {
          * PostRead
          * @description One post, as it appears in a member's public post list (AC-011), right after it
          *     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
-         *     `True` once the owner has changed its text.
+         *     `True` once the owner has changed its text. `like_count` is how many members have
+         *     liked it and `liked_by_me` is whether the caller is one of them (US-015, AC-035,
+         *     AC-036), `False` and unaffected for a logged-out visitor.
          */
         PostRead: {
             /** Id */
@@ -516,6 +543,16 @@ export interface components {
              * @default false
              */
             edited: boolean;
+            /**
+             * Likecount
+             * @default 0
+             */
+            likeCount: number;
+            /**
+             * Likedbyme
+             * @default false
+             */
+            likedByMe: boolean;
         };
         /**
          * ProfilePostsResponse
@@ -1272,6 +1309,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    like_post_posts__post_id__like_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlike_post_posts__post_id__like_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
             };
             /** @description Sign in first. */
             401: {

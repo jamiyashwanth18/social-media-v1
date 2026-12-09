@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -76,3 +76,20 @@ class Follow(Base):
     follower_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     followed_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
+class Like(Base):
+    """One member's like of a post (US-015): `user_id` has liked `post_id`. Unique per
+    pair, so liking the same post twice only ever records one row (AC-037); the post's
+    like count and whether the caller is among its likers are both counted fresh from
+    this table (AC-035, AC-036).
+    """
+
+    __tablename__ = "likes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_likes_user_post"),)

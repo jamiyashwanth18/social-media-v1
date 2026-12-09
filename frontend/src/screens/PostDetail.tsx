@@ -140,6 +140,8 @@ export default function Screen() {
   const [deleteError, setDeleteError] = React.useState("");
   const [liked, setLiked] = React.useState(false);
   const [likes, setLikes] = React.useState(34);
+  const [likeError, setLikeError] = React.useState("");
+  const [likeBusy, setLikeBusy] = React.useState(false);
   const [replies, setReplies] = React.useState(INITIAL_REPLIES);
   const [reply, setReply] = React.useState("");
   const [replyError, setReplyError] = React.useState("");
@@ -201,6 +203,27 @@ export default function Screen() {
       setIsEdited(data.edited);
       setEditing(false);
       setEditError("");
+    })();
+  };
+
+  const toggleLike = () => {
+    if (isVisitor) return askSignIn("like this post");
+    if (likeBusy) return;
+    setLikeBusy(true);
+    const wasLiked = liked;
+    (async () => {
+      const call = wasLiked
+        ? api.DELETE("/posts/{post_id}/like", { params: { path: { post_id: POST.id } } })
+        : api.POST("/posts/{post_id}/like", { params: { path: { post_id: POST.id } } });
+      const { data, error: apiError } = await call;
+      setLikeBusy(false);
+      if (apiError || !data) {
+        setLikeError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      setLikeError("");
+      setLiked(data.likedByMe);
+      setLikes(data.likeCount);
     })();
   };
 
@@ -554,11 +577,8 @@ export default function Screen() {
               >
                 <Button
                   variant={liked ? "secondary" : "ghost"}
-                  onClick={() => {
-                    if (isVisitor) return askSignIn("like this post");
-                    setLiked(!liked);
-                    setLikes(likes + (liked ? -1 : 1));
-                  }}
+                  onClick={toggleLike}
+                  disabled={likeBusy}
                   aria-pressed={!isVisitor && liked}
                   className="gap-2"
                   style={{
@@ -587,6 +607,8 @@ export default function Screen() {
                   replies
                 </p>
               </div>
+
+              {likeError ? <Notice>{likeError}</Notice> : null}
 
               {prompt ? (
                 <div

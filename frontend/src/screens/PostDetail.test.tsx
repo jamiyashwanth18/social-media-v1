@@ -232,3 +232,118 @@ describe("PostDetail reply composer", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("PostDetail like controls", () => {
+  beforeEach(() => {
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    vi.mocked(api.POST).mockReset();
+  });
+
+  it("[AC-035] liking the post raises the like count and shows it as liked", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: {
+        id: "p_4821",
+        content: "irrelevant",
+        createdAt: "2026-12-06T09:14:00Z",
+        likeCount: 35,
+        likedByMe: true,
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.POST).toHaveBeenCalledWith("/posts/{post_id}/like", {
+      params: { path: { post_id: "p_4821" } },
+    });
+    expect(await screen.findByRole("button", { name: "Liked" })).toBeInTheDocument();
+    expect(screen.getByText("35")).toBeInTheDocument();
+  });
+
+  it("[AC-036] removing a like lowers the count and no longer shows it as liked", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: {
+        id: "p_4821",
+        content: "irrelevant",
+        createdAt: "2026-12-06T09:14:00Z",
+        likeCount: 35,
+        likedByMe: true,
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await screen.findByRole("button", { name: "Liked" })).toBeInTheDocument();
+
+    vi.mocked(api.DELETE).mockImplementation((async () => ({
+      data: {
+        id: "p_4821",
+        content: "irrelevant",
+        createdAt: "2026-12-06T09:14:00Z",
+        likeCount: 34,
+        likedByMe: false,
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    fireEvent.click(screen.getByRole("button", { name: "Liked" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.DELETE).toHaveBeenCalledWith("/posts/{post_id}/like", {
+      params: { path: { post_id: "p_4821" } },
+    });
+    expect(await screen.findByRole("button", { name: "Like" })).toBeInTheDocument();
+    expect(screen.getByText("34")).toBeInTheDocument();
+  });
+
+  it("[AC-037] liking the same post twice only calls the API once while the first call is in flight", async () => {
+    let resolveCall: (value: unknown) => void = () => {};
+    vi.mocked(api.POST).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCall = resolve;
+        }) as never,
+    );
+
+    renderScreen();
+
+    const likeButton = screen.getByRole("button", { name: "Like" });
+    fireEvent.click(likeButton);
+    fireEvent.click(likeButton);
+
+    expect(api.POST).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCall({
+        data: {
+          id: "p_4821",
+          content: "irrelevant",
+          createdAt: "2026-12-06T09:14:00Z",
+          likeCount: 35,
+          likedByMe: true,
+        },
+        error: undefined,
+        response: new Response(),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(await screen.findByRole("button", { name: "Liked" })).toBeInTheDocument();
+  });
+});

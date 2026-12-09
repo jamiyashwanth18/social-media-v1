@@ -10,9 +10,10 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth import _now, current_user
+from app.auth import _now, current_user, current_user_optional
 from app.database import get_db
 from app.errors import (
     EMPTY_POST_TEXT,
@@ -24,7 +25,7 @@ from app.errors import (
     POST_TEXT_TOO_LONG,
     REPLY_TEXT_TOO_LONG,
 )
-from app.models import Post, Reply, User
+from app.models import Like, Post, Reply, User
 from app.schemas import (
     DeletePostResponse,
     PostCreateRequest,
@@ -67,6 +68,27 @@ def validate_reply_text(text: str) -> str:
     return stripped
 
 
+def _post_read(db: Session, post: Post, viewer_id: str | None) -> PostRead:
+    """AC-035, AC-036: counts `post`'s likes fresh from the `likes` table, and whether
+    `viewer_id` (the caller's id, or `None` for a logged-out visitor) is one of them.
+    """
+    like_count = (
+        db.scalar(select(func.count()).select_from(Like).where(Like.post_id == post.id)) or 0
+    )
+    liked_by_me = viewer_id is not None and (
+        db.scalars(select(Like).where(Like.user_id == viewer_id, Like.post_id == post.id)).first()
+        is not None
+    )
+    return PostRead(
+        id=post.id,
+        content=post.content,
+        created_at=post.created_at,
+        edited=post.edited,
+        like_count=like_count,
+        liked_by_me=liked_by_me,
+    )
+
+
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
@@ -88,7 +110,7 @@ def create_post(
     db.add(post)
     db.commit()
     db.refresh(post)
-    return PostRead.model_validate(post)
+    return _post_read(db, post, current.id)
 
 
 @router.get(
@@ -98,12 +120,13 @@ def create_post(
 def get_post(
     post_id: Annotated[str, Path(min_length=1, max_length=36)],
     db: DbSession,
+    current: Annotated[User | None, Depends(current_user_optional)],
 ) -> PostRead:
     """AC-017: the post `post_id`, public to signed-in members and visitors alike."""
     post = db.get(Post, post_id)
     if post is None:
         raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
-    return PostRead.model_validate(post)
+    return _post_read(db, post, current.id if current else None)
 
 
 @router.patch(
@@ -134,7 +157,7 @@ def edit_post(
     post.edited = True
     db.commit()
     db.refresh(post)
-    return PostRead.model_validate(post)
+    return _post_read(db, post, current.id)
 
 
 @router.delete(
@@ -228,3 +251,54 @@ def list_replies(
         for reply, username in rows
     ]
     return RepliesResponse(replies=replies)
+
+
+@router.post(
+    "/{post_id}/like",
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def like_post(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> PostRead:
+    """AC-035, AC-037: records `current`'s like of `post_id`, idempotent per member --
+    liking the same post twice only counts once."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    existing = db.scalars(
+        select(Like).where(Like.user_id == current.id, Like.post_id == post.id)
+    ).first()
+    if existing is None:
+        db.add(Like(id=str(uuid4()), user_id=current.id, post_id=post.id, created_at=_now()))
+        db.commit()
+    return _post_read(db, post, current.id)
+
+
+@router.delete(
+    "/{post_id}/like",
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def unlike_post(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> PostRead:
+    """AC-036: removes `current`'s like from `post_id`, if one exists."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    existing = db.scalars(
+        select(Like).where(Like.user_id == current.id, Like.post_id == post.id)
+    ).first()
+    if existing is not None:
+        db.delete(existing)
+        db.commit()
+    return _post_read(db, post, current.id)
