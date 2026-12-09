@@ -202,7 +202,7 @@
           "Users"
         ],
         "summary": "Follow User",
-        "description": "AC-014: `current` follows the member named by `user_id`, if not already.",
+        "description": "AC-026: `current` follows the member named by `user_id`, if not already.\nAC-027: following one's own profile is rejected rather than silently accepted.",
         "operationId": "follow_user_users__user_id__follow_post",
         "security": [
           {
@@ -235,6 +235,9 @@
           },
           "404": {
             "description": "No profile exists for this username."
+          },
+          "400": {
+            "description": "You cannot follow your own profile."
           },
           "422": {
             "description": "Validation Error",
@@ -522,6 +525,71 @@
         }
       }
     },
+    "/feed/home": {
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Get Home Feed",
+        "description": "AC-026: `current`'s home feed -- the posts of every member they follow, newest\nfirst, so a member's future posts appear here as soon as `current` follows them.",
+        "operationId": "get_home_feed_feed_home_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeFeedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -597,6 +665,38 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HomeFeedResponse": {
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostRead"
+            },
+            "type": "array",
+            "title": "Posts"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "HomeFeedResponse",
+        "description": "Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --\nthe posts of every member they follow, newest first, so a new follow's future\nposts appear here (AC-026)."
       },
       "LoginRequest": {
         "properties": {

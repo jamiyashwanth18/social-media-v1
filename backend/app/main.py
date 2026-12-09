@@ -88,6 +88,7 @@ app.include_router(registration.router)
 app.include_router(users.router)
 app.include_router(users.account_router)
 app.include_router(posts.router)
+app.include_router(posts.feed_router)
 
 
 @app.get("/health")

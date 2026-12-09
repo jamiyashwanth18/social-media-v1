@@ -145,3 +145,15 @@ class ProfilePostsResponse(ApiModel):
     page: int
     page_size: int
     total: int
+
+
+class HomeFeedResponse(ApiModel):
+    """Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
+    the posts of every member they follow, newest first, so a new follow's future
+    posts appear here (AC-026).
+    """
+
+    posts: list[PostRead]
+    page: int
+    page_size: int
+    total: int

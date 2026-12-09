@@ -119,7 +119,8 @@ export interface paths {
         put?: never;
         /**
          * Follow User
-         * @description AC-014: `current` follows the member named by `user_id`, if not already.
+         * @description AC-026: `current` follows the member named by `user_id`, if not already.
+         *     AC-027: following one's own profile is rejected rather than silently accepted.
          */
         post: operations["follow_user_users__user_id__follow_post"];
         /**
@@ -213,6 +214,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feed/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home Feed
+         * @description AC-026: `current`'s home feed -- the posts of every member they follow, newest
+         *     first, so a member's future posts appear here as soon as `current` follows them.
+         */
+        get: operations["get_home_feed_feed_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -263,6 +285,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HomeFeedResponse
+         * @description Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
+         *     the posts of every member they follow, newest first, so a new follow's future
+         *     posts appear here (AC-026).
+         */
+        HomeFeedResponse: {
+            /** Posts */
+            posts: components["schemas"]["PostRead"][];
+            /** Page */
+            page: number;
+            /** Pagesize */
+            pageSize: number;
+            /** Total */
+            total: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -605,6 +643,13 @@ export interface operations {
                     "application/json": components["schemas"]["FollowResponse"];
                 };
             };
+            /** @description You cannot follow your own profile. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No profile exists for this username. */
             404: {
                 headers: {
@@ -811,6 +856,45 @@ export interface operations {
             };
             /** @description No post exists with this id. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_feed_feed_home_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFeedResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

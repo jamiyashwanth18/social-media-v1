@@ -168,6 +168,41 @@ describe("Profile follower and following counts", () => {
   });
 });
 
+describe("Profile follow control", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    mockPublicProfile();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-026] follows the member and increases the follower count", async () => {
+    vi.mocked(api.POST).mockResolvedValue({ data: { following: true }, error: undefined });
+
+    renderScreen();
+
+    await screen.findByText("Noor Haddad");
+    expect(screen.getByText("1,284")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+
+    expect(api.POST).toHaveBeenCalledWith("/users/{user_id}/follow", {
+      params: { path: { user_id: "member-noorhaddad" } },
+    });
+    expect(await screen.findByRole("button", { name: /following/i })).toBeInTheDocument();
+    expect(await screen.findByText("1,285")).toBeInTheDocument();
+  });
+
+  it("[AC-027] hides the follow control on the member's own profile", async () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalledWith("/users/{user_id}/follow", expect.anything());
+  });
+});
+
 describe("Profile edit form", () => {
   beforeEach(() => {
     vi.mocked(api.GET).mockReset();
@@ -180,7 +215,6 @@ describe("Profile edit form", () => {
   it("[AC-015] saves the display name and bio and shows them on the public profile", async () => {
     vi.mocked(api.PATCH).mockResolvedValue({
       data: { ...PROFILE, displayName: "Noor J.", bio: "Updated bio." },
-      error: undefined,
       response: new Response(),
     });
 
@@ -221,7 +255,6 @@ describe("Profile edit form", () => {
 
   it("[AC-016] tells the member the bio is too long when the server rejects it", async () => {
     vi.mocked(api.PATCH).mockResolvedValue({
-      data: undefined,
       error: {
         detail: [
           {

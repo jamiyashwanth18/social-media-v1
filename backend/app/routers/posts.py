@@ -9,16 +9,18 @@ Field constraint, so each is reported with its own message and a 400 (schemas.py
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import _now, current_user
 from app.database import get_db
 from app.errors import EMPTY_POST_TEXT, NOT_SIGNED_IN, POST_NOT_FOUND, POST_TEXT_TOO_LONG
-from app.models import Post, User
-from app.schemas import PostCreateRequest, PostRead
+from app.models import Follow, Post, User
+from app.schemas import HomeFeedResponse, PostCreateRequest, PostRead
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
+feed_router = APIRouter(prefix="/feed", tags=["Posts"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -74,3 +76,34 @@ def get_post(
     if post is None:
         raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
     return PostRead.model_validate(post)
+
+
+@feed_router.get(
+    "/home",
+    responses={NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail}},
+)
+def get_home_feed(
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> HomeFeedResponse:
+    """AC-026: `current`'s home feed -- the posts of every member they follow, newest
+    first, so a member's future posts appear here as soon as `current` follows them."""
+    followed_ids = select(Follow.followed_id).where(Follow.follower_id == current.id)
+    total = (
+        db.scalar(select(func.count()).select_from(Post).where(Post.user_id.in_(followed_ids))) or 0
+    )
+    posts = db.scalars(
+        select(Post)
+        .where(Post.user_id.in_(followed_ids))
+        .order_by(Post.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return HomeFeedResponse(
+        posts=[PostRead.model_validate(post) for post in posts],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )

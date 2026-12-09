@@ -42,6 +42,11 @@ NOT_SIGNED_IN = ApiError(status.HTTP_401_UNAUTHORIZED, "Sign in first.")
 # this username.
 USER_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No profile exists for this username.")
 
+# POST /users/{id}/follow (AC-027): a member attempts to follow their own profile.
+SELF_FOLLOW_NOT_ALLOWED = ApiError(
+    status.HTTP_400_BAD_REQUEST, "You cannot follow your own profile."
+)
+
 # POST /posts (AC-018, AC-019): the submitted text is empty, or longer than the ~500
 # character limit. Checked in the route body, not as a Field constraint, so each gets
 # its own message and a 400 rather than the generic 422.

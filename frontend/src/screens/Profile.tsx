@@ -38,6 +38,12 @@ const ME = {
 // whichever member's profile the app opens.
 const MEMBER_USERNAME = "noorhaddad";
 
+// AC-026, AC-027: POST /users/{id}/follow takes the member's id, which GET
+// /users/{username} does not return. This stands in for that id until the profile is
+// opened from a real member link that carries it, the same way MEMBER_USERNAME stands
+// in for the username above.
+const MEMBER_USER_ID = "member-noorhaddad";
+
 const MY_POSTS = [
   {
     id: "p-114",
@@ -221,13 +227,21 @@ export default function Screen() {
     navigate("sign-in");
   }
 
-  function onFollowClick() {
+  // AC-026: follows the member through POST /users/{id}/follow, then reflects the
+  // follow and the incremented follower count. AC-027: this is never reached on the
+  // member's own profile, since the follow control does not render there (isOwn below).
+  async function onFollowClick() {
     if (!signedIn) {
       setSignInPrompt(true);
       return;
     }
-    setIsFollowing((f) => !f);
-    setMemberFollowers((n) => (isFollowing ? n - 1 : n + 1));
+    if (isFollowing) return;
+    const { data, error } = await api.POST("/users/{user_id}/follow", {
+      params: { path: { user_id: MEMBER_USER_ID } },
+    });
+    if (error || !data) return;
+    setIsFollowing(true);
+    setMemberFollowers((n) => n + 1);
   }
 
   const css =

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN, USER_NOT_FOUND
+from app.errors import NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
 from app.models import Follow, Post, User
 from app.schemas import (
     EditProfileRequest,
@@ -68,21 +68,27 @@ def get_profile(username: Username, db: DbSession) -> ProfileResponse:
 
 @router.post(
     "/{user_id}/follow",
-    responses={USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail}},
+    responses={
+        USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail},
+        SELF_FOLLOW_NOT_ALLOWED.status_code: {"description": SELF_FOLLOW_NOT_ALLOWED.detail},
+    },
 )
 def follow_user(
     user_id: Annotated[str, Path(min_length=1, max_length=36)],
     db: DbSession,
     current: Annotated[User, Depends(current_user)],
 ) -> FollowResponse:
-    """AC-014: `current` follows the member named by `user_id`, if not already."""
+    """AC-026: `current` follows the member named by `user_id`, if not already.
+    AC-027: following one's own profile is rejected rather than silently accepted."""
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(USER_NOT_FOUND.status_code, USER_NOT_FOUND.detail)
+    if target.id == current.id:
+        raise HTTPException(SELF_FOLLOW_NOT_ALLOWED.status_code, SELF_FOLLOW_NOT_ALLOWED.detail)
     existing = db.scalars(
         select(Follow).where(Follow.follower_id == current.id, Follow.followed_id == target.id)
     ).first()
-    if existing is None and target.id != current.id:
+    if existing is None:
         db.add(
             Follow(
                 id=str(uuid4()),
