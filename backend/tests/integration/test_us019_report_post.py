@@ -93,7 +93,7 @@ def test_tc109_report_a_non_existent_post_is_rejected(client: TestClient) -> Non
 
 
 def test_tc111_reporting_the_same_post_twice_does_not_duplicate_the_report(
-    client: TestClient,
+    client: TestClient, admin_client: TestClient
 ) -> None:
     ben = _register(client, "ben", "Ben")
     ava = _register(client, "ava", "Ava")
@@ -114,8 +114,7 @@ def test_tc111_reporting_the_same_post_twice_does_not_duplicate_the_report(
     assert body["postId"] == post_id
     assert body["reporterUsername"] == "ava"
 
-    mia = _register(client, "mia", "Mia")
-    reports_response = mia.get("/moderation/reports")
+    reports_response = admin_client.get("/moderation/reports")
 
     assert reports_response.status_code == 200, reports_response.text
     reports = reports_response.json()["reports"]
