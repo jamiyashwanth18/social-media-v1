@@ -329,6 +329,16 @@ class NotificationsResponse(ApiModel):
     unread_count: int
 
 
+class SuspendAccountResponse(ApiModel):
+    """Body of POST /moderation/users/{id}/suspend: confirms the member's account is now
+    suspended -- their active sessions ended, and sign-in and posting blocked until the
+    suspension is lifted (US-022, AC-050, NFR-004).
+    """
+
+    id: str
+    suspended: bool = True
+
+
 class MarkNotificationsReadResponse(ApiModel):
     """Body of POST /notifications/read: confirms the signed-in member's unread
     notifications were marked as read, and the unread count now reflects it

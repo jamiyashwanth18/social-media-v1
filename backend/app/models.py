@@ -18,6 +18,7 @@ class User(Base):
     bio: Mapped[str] = mapped_column(String(280), nullable=False, default="")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), nullable=False)
+    suspended: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
 
 
 class UserSession(Base):

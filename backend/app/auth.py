@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.errors import INVALID_CREDENTIALS, NOT_SIGNED_IN
+from app.errors import ACCOUNT_SUSPENDED, INVALID_CREDENTIALS, NOT_SIGNED_IN
 from app.models import User, UserSession
 from app.schemas import MemberRead
 
@@ -211,15 +211,22 @@ def current_user_optional(
 
 @router.post(
     "/login",
-    responses={INVALID_CREDENTIALS.status_code: {"description": INVALID_CREDENTIALS.detail}},
+    responses={
+        INVALID_CREDENTIALS.status_code: {"description": INVALID_CREDENTIALS.detail},
+        ACCOUNT_SUSPENDED.status_code: {"description": ACCOUNT_SUSPENDED.detail},
+    },
 )
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
     """AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a
     wrong password both raise the exact same error, so neither reveals which was wrong.
+    US-022, AC-051: once the credentials are confirmed correct, a suspended account is
+    refused with its own message instead, rather than being signed in.
     """
     user = find_user(session, body.email.strip())
     if user is None or not verify_password(body.password, user.password_hash or ""):
         raise HTTPException(INVALID_CREDENTIALS.status_code, INVALID_CREDENTIALS.detail)
+    if user.suspended:
+        raise HTTPException(ACCOUNT_SUSPENDED.status_code, ACCOUNT_SUSPENDED.detail)
     token = issue_session(session, user)
     session.commit()
     return LoginResponse(token=token)

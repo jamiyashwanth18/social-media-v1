@@ -12,8 +12,8 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, LoginRequest, ensure_user, login
-from app.errors import INVALID_CREDENTIALS
+from app.auth import USER_ROLE, LoginRequest, ensure_user, find_user, login
+from app.errors import ACCOUNT_SUSPENDED, INVALID_CREDENTIALS
 
 
 def _email() -> str:
@@ -57,3 +57,23 @@ def test_ac005_login_rejects_an_unknown_email_with_the_same_generic_message(
 
     assert wrong_password_excinfo.value.status_code == INVALID_CREDENTIALS.status_code
     assert wrong_password_excinfo.value.detail == INVALID_CREDENTIALS.detail
+
+
+# AC-051: a suspended account is refused sign-in, even with the correct password, with
+# its own suspension message rather than the generic invalid-credentials one.
+def test_ac051_login_rejects_a_suspended_account_with_the_suspension_message(
+    db_session: Session,
+) -> None:
+    email = _email()
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=email, password=pw, role=USER_ROLE)
+    user = find_user(db_session, email)
+    assert user is not None
+    user.suspended = True
+    db_session.commit()
+
+    with pytest.raises(HTTPException) as excinfo:
+        login(LoginRequest(email=email, password=pw), db_session)
+
+    assert excinfo.value.status_code == ACCOUNT_SUSPENDED.status_code
+    assert excinfo.value.detail == ACCOUNT_SUSPENDED.detail

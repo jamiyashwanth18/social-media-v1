@@ -17,6 +17,8 @@ export interface paths {
          * Login
          * @description AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a
          *     wrong password both raise the exact same error, so neither reveals which was wrong.
+         *     US-022, AC-051: once the credentials are confirmed correct, a suspended account is
+         *     refused with its own message instead, rather than being signed in.
          */
         post: operations["login_auth_login_post"];
         delete?: never;
@@ -170,10 +172,11 @@ export interface paths {
          * Delete Account
          * @description AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and
          *     data and ends every active session, including one opened on another device
-         *     (NFR-004). Posts and follow relationships are removed; replies and likes have no
-         *     table of their own yet in this data model, so there is nothing further to remove
-         *     for them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it
-         *     by email, so a later sign-in with the old credentials fails (AC-009).
+         *     (NFR-004). Posts, replies, likes, reports, notifications and follow relationships
+         *     are removed, both `current`'s own and any that reference a post of `current`'s
+         *     (so no row is left pointing at a post about to be deleted). Once `current` is
+         *     deleted, `find_user` (app/auth.py) no longer finds it by email, so a later
+         *     sign-in with the old credentials fails (AC-009).
          */
         delete: operations["delete_account_account_delete"];
         options?: never;
@@ -425,6 +428,29 @@ export interface paths {
          *     a moderator (NFR-006).
          */
         post: operations["remove_reported_post_moderation_posts__post_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/users/{user_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend User
+         * @description US-022, AC-050: suspends the target member's account, ending their active
+         *     sessions and blocking sign-in and posting until the suspension is lifted. Refused
+         *     with MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor
+         *     a moderator (NFR-006).
+         */
+        post: operations["suspend_user_moderation_users__user_id__suspend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -942,6 +968,21 @@ export interface components {
              */
             createdAt: string;
         };
+        /**
+         * SuspendAccountResponse
+         * @description Body of POST /moderation/users/{id}/suspend: confirms the member's account is now
+         *     suspended -- their active sessions ended, and sign-in and posting blocked until the
+         *     suspension is lifted (US-022, AC-050, NFR-004).
+         */
+        SuspendAccountResponse: {
+            /** Id */
+            id: string;
+            /**
+             * Suspended
+             * @default true
+             */
+            suspended: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -984,6 +1025,13 @@ export interface operations {
             };
             /** @description Invalid credentials. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This account has been suspended. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1953,6 +2001,58 @@ export interface operations {
                 content?: never;
             };
             /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_user_moderation_users__user_id__suspend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendAccountResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Only admins and moderators may access the moderation queue. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No profile exists for this username. */
             404: {
                 headers: {
                     [name: string]: unknown;
