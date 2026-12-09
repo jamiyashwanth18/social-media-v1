@@ -90,11 +90,20 @@ REPLY_DELETE_NOT_PERMITTED = ApiError(
 # POST /posts/{id}/report (AC-045): no post exists with this id. Reuses POST_NOT_FOUND's
 # status and message; no separate constant is needed.
 
-# GET /moderation/reports, POST /moderation/posts/{id}/remove (AC-048, AC-049,
-# NFR-006): the signed-in member is neither an admin nor a moderator.
+# GET /moderation/reports, POST /moderation/posts/{id}/remove, POST
+# /moderation/users/{id}/suspend (AC-048, AC-049, AC-050, NFR-006): the signed-in
+# member is neither an admin nor a moderator.
 MODERATION_ACCESS_FORBIDDEN = ApiError(
     status.HTTP_403_FORBIDDEN, "Only admins and moderators may access the moderation queue."
 )
 
 # POST /moderation/posts/{id}/remove (AC-049): no post exists with this id. Reuses
 # POST_NOT_FOUND's status and message; no separate constant is needed.
+
+# POST /moderation/users/{id}/suspend (AC-050): no user exists with this id. Reuses
+# USER_NOT_FOUND's status and message; no separate constant is needed.
+
+# POST /auth/login (US-022, AC-051): the account belongs to a member whose account has
+# been suspended; refused even with the correct password, and with its own message
+# rather than the generic INVALID_CREDENTIALS.
+ACCOUNT_SUSPENDED = ApiError(status.HTTP_403_FORBIDDEN, "This account has been suspended.")

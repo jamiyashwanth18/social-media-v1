@@ -12,7 +12,7 @@
           "Auth"
         ],
         "summary": "Login",
-        "description": "AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a\nwrong password both raise the exact same error, so neither reveals which was wrong.",
+        "description": "AC-004: correct credentials issue a session. AC-005, NFR-005: a wrong email and a\nwrong password both raise the exact same error, so neither reveals which was wrong.\nUS-022, AC-051: once the credentials are confirmed correct, a suspended account is\nrefused with its own message instead, rather than being signed in.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -37,6 +37,9 @@
           },
           "401": {
             "description": "Invalid credentials."
+          },
+          "403": {
+            "description": "This account has been suspended."
           },
           "422": {
             "description": "Validation Error",
@@ -383,7 +386,7 @@
           "Users"
         ],
         "summary": "Delete Account",
-        "description": "AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and\ndata and ends every active session, including one opened on another device\n(NFR-004). Posts and follow relationships are removed; replies and likes have no\ntable of their own yet in this data model, so there is nothing further to remove\nfor them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it\nby email, so a later sign-in with the old credentials fails (AC-009).",
+        "description": "AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and\ndata and ends every active session, including one opened on another device\n(NFR-004). Posts, replies, likes, reports, notifications and follow relationships\nare removed, both `current`'s own and any that reference a post of `current`'s\n(so no row is left pointing at a post about to be deleted). Once `current` is\ndeleted, `find_user` (app/auth.py) no longer finds it by email, so a later\nsign-in with the old credentials fails (AC-009).",
         "operationId": "delete_account_account_delete",
         "responses": {
           "200": {
@@ -1252,6 +1255,63 @@
         }
       }
     },
+    "/moderation/users/{user_id}/suspend": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Suspend User",
+        "description": "US-022, AC-050: suspends the target member's account, ending their active\nsessions and blocking sign-in and posting until the suspension is lifted. Refused\nwith MODERATION_ACCESS_FORBIDDEN when the signed-in member is neither an admin nor\na moderator (NFR-006).",
+        "operationId": "suspend_user_moderation_users__user_id__suspend_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuspendAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "Only admins and moderators may access the moderation queue."
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "tags": [
@@ -2060,6 +2120,25 @@
         ],
         "title": "ReportPostResponse",
         "description": "Body of POST /posts/{id}/report: confirms the report was recorded for the post,\nby the reporting member, with the reason they gave (US-019, AC-045). Reporting the\nsame post again returns the same confirmation without duplicating it in the\nmoderation queue (AC-046)."
+      },
+      "SuspendAccountResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "SuspendAccountResponse",
+        "description": "Body of POST /moderation/users/{id}/suspend: confirms the member's account is now\nsuspended -- their active sessions ended, and sign-in and posting blocked until the\nsuspension is lifted (US-022, AC-050, NFR-004)."
       },
       "ValidationError": {
         "properties": {
