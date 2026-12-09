@@ -65,4 +65,16 @@ def get_explore_feed(
     """AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the
     service, newest first, 20 per page, open to a logged-out visitor as well as a signed-in
     member (no `current_user` dependency)."""
-    raise NotImplementedError
+    total = db.scalar(select(func.count()).select_from(Post)) or 0
+    posts = db.scalars(
+        select(Post)
+        .order_by(Post.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return ExploreFeedResponse(
+        posts=[PostRead.model_validate(post) for post in posts],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
