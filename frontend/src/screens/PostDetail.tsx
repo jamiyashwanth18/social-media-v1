@@ -15,6 +15,19 @@ const { Plus, Check, Bell, Trash, Edit, ArrowLeft, AlertCircle, CheckCircle, Mor
   Icons;
 
 const LIMIT = 500;
+const REPLY_LIMIT = 300;
+
+// Readable clock time for a freshly posted reply's `createdAt` (AC-038).
+function formatReplyTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Just now";
+  return d.toLocaleString([], {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 const POST = {
   id: "p_4821",
@@ -195,24 +208,34 @@ export default function Screen() {
     e.preventDefault();
     const text = reply.trim();
     if (!text) return setReplyError("Write something before you post the reply.");
-    if (text.length > LIMIT)
+    if (text.length > REPLY_LIMIT)
       return setReplyError(
-        `Your reply is ${text.length - LIMIT} characters over the ${LIMIT} limit.`,
+        `Your reply is ${text.length - REPLY_LIMIT} characters over the ${REPLY_LIMIT} limit.`,
       );
-    const who = isAuthor ? POST.author : VIEWER;
-    setReplies([
-      ...replies,
-      {
-        id: "r_" + Date.now(),
-        name: who.name,
-        username: who.username,
-        when: "Just now",
-        content: text,
-        fresh: true,
-      },
-    ]);
-    setReply("");
-    setReplyError("");
+    (async () => {
+      const { data, error: apiError } = await api.POST("/posts/{post_id}/replies", {
+        params: { path: { post_id: POST.id } },
+        body: { text },
+      });
+      if (apiError || !data) {
+        setReplyError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      const who = isAuthor ? POST.author : VIEWER;
+      setReplies([
+        ...replies,
+        {
+          id: data.id,
+          name: who.name,
+          username: data.username,
+          when: formatReplyTime(data.createdAt),
+          content: data.content,
+          fresh: true,
+        },
+      ]);
+      setReply("");
+      setReplyError("");
+    })();
   };
 
   const css = `
@@ -228,8 +251,8 @@ export default function Screen() {
     </span>
   );
 
-  const Counter = ({ value }) => {
-    const left = LIMIT - value.length;
+  const Counter = ({ value, limit = LIMIT }) => {
+    const left = limit - value.length;
     return (
       <span
         className="text-xs"
@@ -639,8 +662,8 @@ export default function Screen() {
                   style={panel}
                 >
                   <p className="text-sm" style={{ color: brand.neutralColor }}>
-                    You are reading as a visitor. Members can reply in plain text, up to {LIMIT}{" "}
-                    characters.
+                    You are reading as a visitor. Members can reply in plain text, up to{" "}
+                    {REPLY_LIMIT} characters.
                   </p>
                   <Button
                     onClick={() => navigate("sign-in")}
@@ -667,7 +690,7 @@ export default function Screen() {
                     }}
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <Counter value={reply} />
+                    <Counter value={reply} limit={REPLY_LIMIT} />
                     <Button
                       type="submit"
                       style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}

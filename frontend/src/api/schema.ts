@@ -249,6 +249,30 @@ export interface paths {
         patch: operations["edit_post_posts__post_id__patch"];
         trace?: never;
     };
+    "/posts/{post_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Replies
+         * @description AC-038, US-010: `post_id`'s replies, newest first, public to anyone.
+         */
+        get: operations["list_replies_posts__post_id__replies_get"];
+        put?: never;
+        /**
+         * Create Reply
+         * @description AC-038, AC-039: replies to `post_id` as `current`, who must be signed in.
+         */
+        post: operations["create_reply_posts__post_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/feed/home": {
         parameters: {
             query?: never;
@@ -552,6 +576,47 @@ export interface components {
             /** Token */
             token: string;
             user: components["schemas"]["MemberRead"];
+        };
+        /**
+         * RepliesResponse
+         * @description Body of GET /posts/{id}/replies: the post's replies, newest first (US-016,
+         *     US-010).
+         */
+        RepliesResponse: {
+            /** Replies */
+            replies: components["schemas"]["ReplyRead"][];
+        };
+        /**
+         * ReplyCreateRequest
+         * @description What a signed-in member submits to POST /posts/{id}/replies (US-016).
+         *
+         *     No length or emptiness constraint here: like `PostCreateRequest`, AC-039's character
+         *     limit and empty-text checks are each reported with their own message and a 400, not
+         *     the generic 422 a Field constraint would produce, so the check runs in the route body.
+         */
+        ReplyCreateRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * ReplyRead
+         * @description One reply, as it appears under a post's reply list (AC-038): shows the replying
+         *     member's username and the time it was created.
+         */
+        ReplyRead: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Username */
+            username: string;
+            /** Content */
+            content: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1116,6 +1181,100 @@ export interface operations {
             };
             /** @description You are not permitted to edit this post. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_replies_posts__post_id__replies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepliesResponse"];
+                };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reply_posts__post_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyRead"];
+                };
+            };
+            /** @description Enter some text for your reply. / Reply text exceeds the 300 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

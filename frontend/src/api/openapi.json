@@ -685,6 +685,121 @@
         }
       }
     },
+    "/posts/{post_id}/replies": {
+      "post": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Create Reply",
+        "description": "AC-038, AC-039: replies to `post_id` as `current`, who must be signed in.",
+        "operationId": "create_reply_posts__post_id__replies_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Enter some text for your reply. / Reply text exceeds the 300 character limit."
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "List Replies",
+        "description": "AC-038, US-010: `post_id`'s replies, newest first, public to anyone.",
+        "operationId": "list_replies_posts__post_id__replies_get",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepliesResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/feed/home": {
       "get": {
         "tags": [
@@ -1236,6 +1351,72 @@
         ],
         "title": "RegisterResponse",
         "description": "201 body of POST /auth/register: the new member, already signed in."
+      },
+      "RepliesResponse": {
+        "properties": {
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyRead"
+            },
+            "type": "array",
+            "title": "Replies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "replies"
+        ],
+        "title": "RepliesResponse",
+        "description": "Body of GET /posts/{id}/replies: the post's replies, newest first (US-016,\nUS-010)."
+      },
+      "ReplyCreateRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReplyCreateRequest",
+        "description": "What a signed-in member submits to POST /posts/{id}/replies (US-016).\n\nNo length or emptiness constraint here: like `PostCreateRequest`, AC-039's character\nlimit and empty-text checks are each reported with their own message and a 400, not\nthe generic 422 a Field constraint would produce, so the check runs in the route body."
+      },
+      "ReplyRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "postId": {
+            "type": "string",
+            "title": "Postid"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "postId",
+          "username",
+          "content",
+          "createdAt"
+        ],
+        "title": "ReplyRead",
+        "description": "One reply, as it appears under a post's reply list (AC-038): shows the replying\nmember's username and the time it was created."
       },
       "ValidationError": {
         "properties": {

@@ -71,3 +71,11 @@ POST_EDIT_NOT_PERMITTED = ApiError(
 POST_DELETE_NOT_PERMITTED = ApiError(
     status.HTTP_403_FORBIDDEN, "You are not permitted to delete this post."
 )
+
+# POST /posts/{id}/replies (AC-039): the submitted reply text is empty, or longer than
+# the character limit. Checked in the route body, not as a Field constraint, so each gets
+# its own message and a 400 rather than the generic 422.
+EMPTY_REPLY_TEXT = ApiError(status.HTTP_400_BAD_REQUEST, "Enter some text for your reply.")
+REPLY_TEXT_TOO_LONG = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Reply text exceeds the 300 character limit."
+)

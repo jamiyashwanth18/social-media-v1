@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import PostDetail from "./PostDetail";
 
 vi.mock("@/api/client", () => ({
-  api: { PATCH: vi.fn(), DELETE: vi.fn() },
+  api: { PATCH: vi.fn(), DELETE: vi.fn(), POST: vi.fn() },
 }));
 
 function renderScreen() {
@@ -25,6 +25,7 @@ describe("PostDetail edit controls", () => {
   beforeEach(() => {
     vi.mocked(api.PATCH).mockReset();
     vi.mocked(api.DELETE).mockReset();
+    vi.mocked(api.POST).mockReset();
   });
 
   it("[AC-020] saves the edited text and shows the updated text and edited indicator", async () => {
@@ -145,5 +146,89 @@ describe("PostDetail edit controls", () => {
 
     expect(screen.queryByRole("button", { name: "Delete this post" })).not.toBeInTheDocument();
     expect(api.DELETE).not.toHaveBeenCalled();
+  });
+});
+
+describe("PostDetail reply composer", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+  });
+
+  it("[AC-038] submits a plain-text reply and shows it under the post with username and created time", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: {
+        id: "r_new",
+        postId: "p_4821",
+        username: "maren",
+        content: "Great point about editing.",
+        createdAt: "2026-12-08T12:00:00Z",
+      },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.change(screen.getByLabelText("Reply as @maren"), {
+      target: { value: "Great point about editing." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Post reply" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.POST).toHaveBeenCalledWith("/posts/{post_id}/replies", {
+      params: { path: { post_id: "p_4821" } },
+      body: { text: "Great point about editing." },
+    });
+    const replyText = await screen.findByText("Great point about editing.");
+    expect(replyText).toBeInTheDocument();
+    const replyItem = replyText.closest("li");
+    expect(replyItem).not.toBeNull();
+    expect(replyItem && replyItem.textContent).toContain("@maren,");
+  });
+
+  it("[AC-039] rejects an empty reply and tells the member what to correct", async () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post reply" }));
+
+    expect(
+      await screen.findByText("Write something before you post the reply."),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-039] rejects a reply over the character limit and tells the member what to correct", async () => {
+    renderScreen();
+
+    fireEvent.change(screen.getByLabelText("Reply as @maren"), {
+      target: { value: "a".repeat(301) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Post reply" }));
+
+    expect(
+      await screen.findByText("Your reply is 1 characters over the 300 limit."),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-039] shows the server's error message when the reply submission is rejected", async () => {
+    vi.mocked(api.POST).mockImplementation((async () => ({
+      data: undefined,
+      error: { detail: "Reply text exceeds the 300 character limit." },
+      response: new Response(null, { status: 400 }),
+    })) as never);
+
+    renderScreen();
+
+    fireEvent.change(screen.getByLabelText("Reply as @maren"), {
+      target: { value: "A short, valid reply." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Post reply" }));
+
+    expect(
+      await screen.findByText("Reply text exceeds the 300 character limit."),
+    ).toBeInTheDocument();
   });
 });

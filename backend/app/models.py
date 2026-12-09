@@ -52,6 +52,18 @@ class Post(Base):
     edited: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
 
 
+class Reply(Base):
+    """One member's reply to a post (US-016): plain text, shown under that post."""
+
+    __tablename__ = "replies"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    content: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
 class Follow(Base):
     """One member following another (US-005): `follower_id` follows `followed_id`.
     Counted fresh on every profile request (AC-013, AC-014), so a follow or unfollow

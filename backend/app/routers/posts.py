@@ -16,18 +16,23 @@ from app.auth import _now, current_user
 from app.database import get_db
 from app.errors import (
     EMPTY_POST_TEXT,
+    EMPTY_REPLY_TEXT,
     NOT_SIGNED_IN,
     POST_DELETE_NOT_PERMITTED,
     POST_EDIT_NOT_PERMITTED,
     POST_NOT_FOUND,
     POST_TEXT_TOO_LONG,
+    REPLY_TEXT_TOO_LONG,
 )
-from app.models import Post, User
+from app.models import Post, Reply, User
 from app.schemas import (
     DeletePostResponse,
     PostCreateRequest,
     PostEditRequest,
     PostRead,
+    RepliesResponse,
+    ReplyCreateRequest,
+    ReplyRead,
 )
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -35,6 +40,7 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 MAX_POST_LENGTH = 500
+MAX_REPLY_LENGTH = 300
 
 
 def validate_post_text(text: str) -> str:
@@ -46,6 +52,18 @@ def validate_post_text(text: str) -> str:
         raise HTTPException(EMPTY_POST_TEXT.status_code, EMPTY_POST_TEXT.detail)
     if len(stripped) > MAX_POST_LENGTH:
         raise HTTPException(POST_TEXT_TOO_LONG.status_code, POST_TEXT_TOO_LONG.detail)
+    return stripped
+
+
+def validate_reply_text(text: str) -> str:
+    """AC-039: the reply text must be non-empty, once whitespace is trimmed, and no
+    longer than `MAX_REPLY_LENGTH`. Raises the matching `ApiError` otherwise.
+    """
+    stripped = text.strip()
+    if not stripped:
+        raise HTTPException(EMPTY_REPLY_TEXT.status_code, EMPTY_REPLY_TEXT.detail)
+    if len(stripped) > MAX_REPLY_LENGTH:
+        raise HTTPException(REPLY_TEXT_TOO_LONG.status_code, REPLY_TEXT_TOO_LONG.detail)
     return stripped
 
 
@@ -141,3 +159,72 @@ def delete_post(
     db.delete(post)
     db.commit()
     return DeletePostResponse()
+
+
+@router.post(
+    "/{post_id}/replies",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        EMPTY_REPLY_TEXT.status_code: {
+            "description": f"{EMPTY_REPLY_TEXT.detail} / {REPLY_TEXT_TOO_LONG.detail}"
+        },
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def create_reply(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    body: ReplyCreateRequest,
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> ReplyRead:
+    """AC-038, AC-039: replies to `post_id` as `current`, who must be signed in."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    content = validate_reply_text(body.text)
+    reply = Reply(
+        id=str(uuid4()), post_id=post_id, user_id=current.id, content=content, created_at=_now()
+    )
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+    return ReplyRead(
+        id=reply.id,
+        post_id=reply.post_id,
+        username=current.username,
+        content=reply.content,
+        created_at=reply.created_at,
+    )
+
+
+@router.get(
+    "/{post_id}/replies",
+    responses={POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail}},
+)
+def list_replies(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+) -> RepliesResponse:
+    """AC-038, US-010: `post_id`'s replies, newest first, public to anyone."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    rows = (
+        db.query(Reply, User.username)
+        .join(User, User.id == Reply.user_id)
+        .filter(Reply.post_id == post_id)
+        .order_by(Reply.created_at.desc())
+        .all()
+    )
+    replies = [
+        ReplyRead(
+            id=reply.id,
+            post_id=reply.post_id,
+            username=username,
+            content=reply.content,
+            created_at=reply.created_at,
+        )
+        for reply, username in rows
+    ]
+    return RepliesResponse(replies=replies)

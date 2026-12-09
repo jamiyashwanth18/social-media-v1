@@ -190,6 +190,37 @@ class HomeFeedResponse(ApiModel):
     total: int
 
 
+class ReplyCreateRequest(ApiModel):
+    """What a signed-in member submits to POST /posts/{id}/replies (US-016).
+
+    No length or emptiness constraint here: like `PostCreateRequest`, AC-039's character
+    limit and empty-text checks are each reported with their own message and a 400, not
+    the generic 422 a Field constraint would produce, so the check runs in the route body.
+    """
+
+    text: str
+
+
+class ReplyRead(ApiModel):
+    """One reply, as it appears under a post's reply list (AC-038): shows the replying
+    member's username and the time it was created.
+    """
+
+    id: str
+    post_id: str
+    username: str
+    content: str
+    created_at: datetime
+
+
+class RepliesResponse(ApiModel):
+    """Body of GET /posts/{id}/replies: the post's replies, newest first (US-016,
+    US-010).
+    """
+
+    replies: list[ReplyRead]
+
+
 class ExploreFeedResponse(ApiModel):
     """Body of GET /feed/explore: the public explore timeline, paginated 20 per page
     (US-014, AC-034) -- recent posts from across the service, newest first regardless of
