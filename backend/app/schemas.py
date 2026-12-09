@@ -115,8 +115,21 @@ class FollowResponse(ApiModel):
     following: bool
 
 
+class PostCreateRequest(ApiModel):
+    """What a signed-in member submits to POST /posts (US-007).
+
+    No length or emptiness constraint here: AC-018 and AC-019 are each reported with
+    their own message and a 400, not the generic 422 a Field constraint would produce,
+    so the check runs in the route body instead.
+    """
+
+    text: str
+
+
 class PostRead(ApiModel):
-    """One post, as it appears in a member's public post list (AC-011)."""
+    """One post, as it appears in a member's public post list (AC-011) or right after
+    it is published (AC-017).
+    """
 
     id: str
     content: str

@@ -173,6 +173,46 @@ export interface paths {
         patch: operations["edit_profile_account_profile_patch"];
         trace?: never;
     };
+    "/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Post
+         * @description AC-017, AC-018, AC-019: publishes `current`'s post.
+         */
+        post: operations["create_post_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Post
+         * @description AC-017: the post `post_id`, public to signed-in members and visitors alike.
+         */
+        get: operations["get_post_posts__post_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -270,8 +310,21 @@ export interface components {
             role: string;
         };
         /**
+         * PostCreateRequest
+         * @description What a signed-in member submits to POST /posts (US-007).
+         *
+         *     No length or emptiness constraint here: AC-018 and AC-019 are each reported with
+         *     their own message and a 400, not the generic 422 a Field constraint would produce,
+         *     so the check runs in the route body instead.
+         */
+        PostCreateRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
          * PostRead
-         * @description One post, as it appears in a member's public post list (AC-011).
+         * @description One post, as it appears in a member's public post list (AC-011) or right after
+         *     it is published (AC-017).
          */
         PostRead: {
             /** Id */
@@ -673,6 +726,91 @@ export interface operations {
             };
             /** @description Sign in first. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_post_posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Enter some text for your post. / Post text exceeds the 500 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_post_posts__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description No post exists with this id. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
