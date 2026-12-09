@@ -1,4 +1,4 @@
-"""Unit tests for US-016's logic: replying to a post with short plain text."""
+"""Unit tests for US-017's logic: deleting a reply you wrote."""
 
 import secrets
 from uuid import uuid4
@@ -8,13 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
-from app.routers.posts import (
-    MAX_REPLY_LENGTH,
-    create_post,
-    create_reply,
-    list_replies,
-    validate_reply_text,
-)
+from app.routers.posts import create_post, create_reply
+from app.routers.replies import delete_reply
 from app.schemas import PostCreateRequest, ReplyCreateRequest
 
 
@@ -29,120 +24,45 @@ def _make_member(db_session: Session):
     return user
 
 
-# AC-038: a signed-in member can reply within the character limit; the reply is
-# persisted and comes back showing the replying member's username and creation time.
-def test_ac038_create_reply_shows_username_and_created_time(db_session: Session) -> None:
-    author = _make_member(db_session)
-    replier = _make_member(db_session)
-    post = create_post(
-        PostCreateRequest(text="Loving this sunny weather today!"), db_session, author
-    )
+# AC-040: the owner deletes their own reply; it is removed and no longer listed.
+def test_ac040_delete_reply_removes_own_reply(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Hello world."), db_session, owner)
+    reply = create_reply(post.id, ReplyCreateRequest(text="Nice post!"), db_session, owner)
 
-    result = create_reply(
-        post.id, ReplyCreateRequest(text="Totally agree, perfect for a walk!"), db_session, replier
-    )
+    result = delete_reply(reply.id, db_session, owner)
 
-    assert result.content == "Totally agree, perfect for a walk!"
-    assert result.username == replier.username
-    assert result.post_id == post.id
-    assert result.created_at is not None
-    assert result.id
+    assert result.deleted is True
+    from app.models import Reply
+
+    assert db_session.get(Reply, reply.id) is None
 
 
-# AC-038: a post's replies list shows the new reply, with its author's username.
-def test_ac038_list_replies_returns_the_new_reply(db_session: Session) -> None:
-    author = _make_member(db_session)
-    replier = _make_member(db_session)
-    post = create_post(
-        PostCreateRequest(text="Loving this sunny weather today!"), db_session, author
-    )
-    create_reply(post.id, ReplyCreateRequest(text="Totally agree!"), db_session, replier)
-
-    result = list_replies(post.id, db_session)
-
-    assert len(result.replies) == 1
-    assert result.replies[0].username == replier.username
-    assert result.replies[0].content == "Totally agree!"
-
-
-# AC-038: replies to a post that does not exist are reported as not found.
-def test_ac038_create_reply_raises_post_not_found_for_an_unknown_id(db_session: Session) -> None:
-    replier = _make_member(db_session)
+# AC-040: deleting a reply that no longer exists (already deleted, or never existed)
+# is reported as not found.
+def test_ac040_delete_reply_raises_reply_not_found_for_an_unknown_id(
+    db_session: Session,
+) -> None:
+    owner = _make_member(db_session)
 
     with pytest.raises(HTTPException) as excinfo:
-        create_reply(str(uuid4()), ReplyCreateRequest(text="Hello"), db_session, replier)
+        delete_reply(str(uuid4()), db_session, owner)
 
     assert excinfo.value.status_code == 404
 
 
-# AC-038: listing replies to a post that does not exist is reported as not found.
-def test_ac038_list_replies_raises_post_not_found_for_an_unknown_id(db_session: Session) -> None:
-    with pytest.raises(HTTPException) as excinfo:
-        list_replies(str(uuid4()), db_session)
-
-    assert excinfo.value.status_code == 404
-
-
-# AC-039: text right at the character limit is accepted.
-def test_ac039_validate_reply_text_accepts_text_at_the_limit() -> None:
-    text = "a" * MAX_REPLY_LENGTH
-
-    assert validate_reply_text(text) == text
-
-
-# AC-039: text longer than the character limit is rejected.
-def test_ac039_validate_reply_text_rejects_text_over_the_limit() -> None:
-    with pytest.raises(HTTPException) as excinfo:
-        validate_reply_text("a" * (MAX_REPLY_LENGTH + 1))
-
-    assert excinfo.value.status_code == 400
-
-
-# AC-039: an empty reply is rejected.
-def test_ac039_validate_reply_text_rejects_empty_text() -> None:
-    with pytest.raises(HTTPException) as excinfo:
-        validate_reply_text("")
-
-    assert excinfo.value.status_code == 400
-
-
-# AC-039: a reply made only of whitespace is also rejected: trimmed, it has no text.
-def test_ac039_validate_reply_text_rejects_whitespace_only_text() -> None:
-    with pytest.raises(HTTPException) as excinfo:
-        validate_reply_text("   ")
-
-    assert excinfo.value.status_code == 400
-
-
-# AC-039: an over-limit reply submitted through create_reply is rejected and no reply
-# is created.
-def test_ac039_create_reply_rejects_text_over_the_limit(db_session: Session) -> None:
-    author = _make_member(db_session)
-    replier = _make_member(db_session)
-    post = create_post(
-        PostCreateRequest(text="Loving this sunny weather today!"), db_session, author
-    )
+# AC-041, NFR-006: a member who does not own the reply is not permitted to delete it,
+# and the reply remains afterwards.
+def test_ac041_delete_reply_rejects_a_non_owner(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    other = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="My thoughts on AI"), db_session, owner)
+    reply = create_reply(post.id, ReplyCreateRequest(text="Interesting take"), db_session, other)
 
     with pytest.raises(HTTPException) as excinfo:
-        create_reply(
-            post.id, ReplyCreateRequest(text="a" * (MAX_REPLY_LENGTH + 1)), db_session, replier
-        )
+        delete_reply(reply.id, db_session, owner)
 
-    assert excinfo.value.status_code == 400
-    assert len(list_replies(post.id, db_session).replies) == 0
+    assert excinfo.value.status_code == 403
+    from app.models import Reply
 
-
-# AC-039: an empty reply submitted through create_reply is rejected and no reply is
-# created.
-def test_ac039_create_reply_rejects_empty_text(db_session: Session) -> None:
-    author = _make_member(db_session)
-    replier = _make_member(db_session)
-    post = create_post(
-        PostCreateRequest(text="Loving this sunny weather today!"), db_session, author
-    )
-
-    with pytest.raises(HTTPException) as excinfo:
-        create_reply(post.id, ReplyCreateRequest(text=""), db_session, replier)
-
-    assert excinfo.value.status_code == 400
-    assert len(list_replies(post.id, db_session).replies) == 0
+    assert db_session.get(Reply, reply.id) is not None

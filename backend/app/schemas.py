@@ -225,6 +225,14 @@ class RepliesResponse(ApiModel):
     replies: list[ReplyRead]
 
 
+class DeleteReplyResponse(ApiModel):
+    """Body of DELETE /replies/{id}: confirms the reply was removed from the post's
+    reply list (US-017, AC-040).
+    """
+
+    deleted: bool = True
+
+
 class ExploreFeedResponse(ApiModel):
     """Body of GET /feed/explore: the public explore timeline, paginated 20 per page
     (US-014, AC-034) -- recent posts from across the service, newest first regardless of

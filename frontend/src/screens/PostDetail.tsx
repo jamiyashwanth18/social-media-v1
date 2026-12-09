@@ -146,6 +146,7 @@ export default function Screen() {
   const [reply, setReply] = React.useState("");
   const [replyError, setReplyError] = React.useState("");
   const [confirmReply, setConfirmReply] = React.useState(null);
+  const [replyDeleteError, setReplyDeleteError] = React.useState("");
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [reporting, setReporting] = React.useState(false);
   const [reported, setReported] = React.useState(false);
@@ -224,6 +225,21 @@ export default function Screen() {
       setLikeError("");
       setLiked(data.likedByMe);
       setLikes(data.likeCount);
+    })();
+  };
+
+  const deleteReply = (replyId) => {
+    (async () => {
+      const { error: apiError } = await api.DELETE("/replies/{reply_id}", {
+        params: { path: { reply_id: replyId } },
+      });
+      if (apiError) {
+        setReplyDeleteError(apiError.detail || "Something went wrong. Try again.");
+        return;
+      }
+      setReplyDeleteError("");
+      setReplies((current) => current.filter((x) => x.id !== replyId));
+      setConfirmReply(null);
     })();
   };
 
@@ -798,10 +814,7 @@ export default function Screen() {
                                     Keep it
                                   </Button>
                                   <Button
-                                    onClick={() => {
-                                      setReplies(replies.filter((x) => x.id !== r.id));
-                                      setConfirmReply(null);
-                                    }}
+                                    onClick={() => deleteReply(r.id)}
                                     style={{
                                       backgroundColor: brand.accentColor,
                                       color: brand.backgroundColor,
@@ -811,6 +824,9 @@ export default function Screen() {
                                   </Button>
                                 </span>
                               </div>
+                            ) : null}
+                            {confirmReply === r.id && replyDeleteError ? (
+                              <Notice>{replyDeleteError}</Notice>
                             ) : null}
                           </div>
                         </div>

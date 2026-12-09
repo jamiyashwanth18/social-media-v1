@@ -79,3 +79,10 @@ EMPTY_REPLY_TEXT = ApiError(status.HTTP_400_BAD_REQUEST, "Enter some text for yo
 REPLY_TEXT_TOO_LONG = ApiError(
     status.HTTP_400_BAD_REQUEST, "Reply text exceeds the 300 character limit."
 )
+
+# DELETE /replies/{id} (AC-040, AC-041): no reply exists with this id, or the signed-in
+# member is not this reply's owner.
+REPLY_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No reply exists with this id.")
+REPLY_DELETE_NOT_PERMITTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "You are not permitted to delete this reply."
+)

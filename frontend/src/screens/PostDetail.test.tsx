@@ -347,3 +347,92 @@ describe("PostDetail like controls", () => {
     expect(await screen.findByRole("button", { name: "Liked" })).toBeInTheDocument();
   });
 });
+
+describe("PostDetail reply delete controls", () => {
+  beforeEach(() => {
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    vi.mocked(api.POST).mockReset();
+  });
+
+  it("[AC-040] deletes the member's own reply on confirmation and removes it from the list", async () => {
+    vi.mocked(api.DELETE).mockImplementation((async () => ({
+      data: { deleted: true },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+
+    const ownReplyText = screen.getByText(
+      "Keeping this for the next time I argue with an opening paragraph at midnight.",
+    );
+    const ownReplyItem = ownReplyText.closest("li");
+    expect(ownReplyItem).not.toBeNull();
+
+    const deleteReplyButton = Array.from(ownReplyItem!.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Delete reply"),
+    );
+    expect(deleteReplyButton).toBeDefined();
+    fireEvent.click(deleteReplyButton!);
+
+    expect(
+      screen.getByRole("alertdialog", { name: "Confirm deleting this reply" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete reply" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.DELETE).toHaveBeenCalledWith("/replies/{reply_id}", {
+      params: { path: { reply_id: "r_9021" } },
+    });
+    expect(
+      screen.queryByText(
+        "Keeping this for the next time I argue with an opening paragraph at midnight.",
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it("[AC-040] shows the server's error message when deleting a reply fails", async () => {
+    vi.mocked(api.DELETE).mockImplementation((async () => ({
+      data: undefined,
+      error: { detail: "You are not permitted to delete this reply." },
+      response: new Response(null, { status: 403 }),
+    })) as never);
+
+    renderScreen();
+
+    const ownReplyText = screen.getByText(
+      "Keeping this for the next time I argue with an opening paragraph at midnight.",
+    );
+    const ownReplyItem = ownReplyText.closest("li");
+    const deleteReplyButton = Array.from(ownReplyItem!.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Delete reply"),
+    );
+    fireEvent.click(deleteReplyButton!);
+    fireEvent.click(screen.getByRole("button", { name: "Delete reply" }));
+
+    expect(
+      await screen.findByText("You are not permitted to delete this reply."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-041] does not show a delete control on another member's reply", () => {
+    renderScreen();
+
+    const otherReplyText = screen.getByText(
+      "“With the mess taken out” is doing a lot of work in that sentence. My drafts are mostly mess and a deadline.",
+    );
+    const otherReplyItem = otherReplyText.closest("li");
+    expect(otherReplyItem).not.toBeNull();
+
+    expect(
+      Array.from(otherReplyItem!.querySelectorAll("button")).some((btn) =>
+        btn.textContent?.includes("Delete reply"),
+      ),
+    ).toBe(false);
+    expect(api.DELETE).not.toHaveBeenCalled();
+  });
+});

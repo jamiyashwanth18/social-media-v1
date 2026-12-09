@@ -915,6 +915,65 @@
         }
       }
     },
+    "/replies/{reply_id}": {
+      "delete": {
+        "tags": [
+          "Replies"
+        ],
+        "summary": "Delete Reply",
+        "description": "AC-040, AC-041, NFR-006: owner-only delete of `reply_id`.",
+        "operationId": "delete_reply_replies__reply_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Reply Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteReplyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "You are not permitted to delete this reply."
+          },
+          "404": {
+            "description": "No reply exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/feed/home": {
       "get": {
         "tags": [
@@ -1086,6 +1145,18 @@
         "type": "object",
         "title": "DeletePostResponse",
         "description": "Body of DELETE /posts/{id}: confirms the post was removed from its own endpoint,\nthe owner's post list, every follower's home feed and the explore timeline (US-009,\nAC-022)."
+      },
+      "DeleteReplyResponse": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DeleteReplyResponse",
+        "description": "Body of DELETE /replies/{id}: confirms the reply was removed from the post's\nreply list (US-017, AC-040)."
       },
       "EditProfileRequest": {
         "properties": {
