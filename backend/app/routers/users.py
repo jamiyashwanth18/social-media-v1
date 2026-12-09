@@ -1,23 +1,24 @@
-"""Public member profiles (US-004): username, display name, bio, follower/following
-counts, and a member's posts, paginated. Both endpoints are public: no
-`Depends(current_user)`, so a logged-out visitor sees the same data a signed-in member
-does (AC-012).
+"""Public member profiles (US-004, US-005): username, display name, bio,
+follower/following counts, and a member's posts, paginated. Both endpoints are public:
+no `Depends(current_user)`, so a logged-out visitor sees the same data a signed-in
+member does (AC-012).
 
-Follower/following counts (US-005) have no data source yet in this story: there is no
-`follows` table, so both are reported as 0 until US-005 adds one.
+Follower/following counts are recomputed from the `follows` table on every request, so
+a follow or unfollow is reflected the next time the profile is loaded (AC-013, AC-014).
 """
 
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth import find_user_by_username
+from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
 from app.errors import USER_NOT_FOUND
-from app.models import Post, User
-from app.schemas import PostRead, ProfilePostsResponse, ProfileResponse
+from app.models import Follow, Post, User
+from app.schemas import FollowResponse, PostRead, ProfilePostsResponse, ProfileResponse
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -38,15 +39,73 @@ def _find_profile(db: Session, username: str) -> User:
     responses={USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail}},
 )
 def get_profile(username: Username, db: DbSession) -> ProfileResponse:
-    """AC-011, AC-012: the public profile for `username`."""
+    """AC-011, AC-012: the public profile for `username`. Follower/following counts
+    are recomputed from the `follows` table on every call (AC-013, AC-014)."""
     user = _find_profile(db, username)
+    followers_count = (
+        db.scalar(select(func.count()).select_from(Follow).where(Follow.followed_id == user.id))
+        or 0
+    )
+    following_count = (
+        db.scalar(select(func.count()).select_from(Follow).where(Follow.follower_id == user.id))
+        or 0
+    )
     return ProfileResponse(
         username=user.username,
         display_name=user.display_name,
         bio=user.bio,
-        followers_count=0,
-        following_count=0,
+        followers_count=followers_count,
+        following_count=following_count,
     )
+
+
+@router.post(
+    "/{user_id}/follow",
+    responses={USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail}},
+)
+def follow_user(
+    user_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> FollowResponse:
+    """AC-014: `current` follows the member named by `user_id`, if not already."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(USER_NOT_FOUND.status_code, USER_NOT_FOUND.detail)
+    existing = db.scalars(
+        select(Follow).where(Follow.follower_id == current.id, Follow.followed_id == target.id)
+    ).first()
+    if existing is None and target.id != current.id:
+        db.add(
+            Follow(
+                id=str(uuid4()),
+                follower_id=current.id,
+                followed_id=target.id,
+                created_at=_now(),
+            )
+        )
+        db.commit()
+    return FollowResponse(following=True)
+
+
+@router.delete(
+    "/{user_id}/follow",
+    responses={USER_NOT_FOUND.status_code: {"description": USER_NOT_FOUND.detail}},
+)
+def unfollow_user(
+    user_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> FollowResponse:
+    """AC-014: `current` unfollows the member named by `user_id`, if currently followed."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(USER_NOT_FOUND.status_code, USER_NOT_FOUND.detail)
+    db.query(Follow).filter(
+        Follow.follower_id == current.id, Follow.followed_id == target.id
+    ).delete()
+    db.commit()
+    return FollowResponse(following=False)
 
 
 @router.get(

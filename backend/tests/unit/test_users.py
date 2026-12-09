@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, _now, ensure_user, find_user_by_username
-from app.models import Post
+from app.models import Follow, Post
 from app.routers.users import get_profile, get_profile_posts
 
 
@@ -31,6 +31,18 @@ def _make_member(db_session: Session) -> str:
     )
     db_session.commit()
     return username
+
+
+def _add_follow(db_session: Session, follower_id: str, followed_id: str) -> None:
+    db_session.add(
+        Follow(
+            id=str(uuid4()),
+            follower_id=follower_id,
+            followed_id=followed_id,
+            created_at=_now(),
+        )
+    )
+    db_session.commit()
 
 
 def _add_post(db_session: Session, user_id: str, content: str, *, age: timedelta) -> None:
@@ -95,6 +107,85 @@ def test_ac011_get_profile_posts_paginates(db_session: Session) -> None:
     assert len(page_two.posts) == 1
     assert page_one.total == 3
     assert page_two.total == 3
+
+
+# AC-013: the profile shows how many members follow it and how many it follows.
+def test_ac013_get_profile_returns_follower_and_following_counts(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    follower_one = _make_member(db_session)
+    follower_two = _make_member(db_session)
+    follower_three = _make_member(db_session)
+    followed_one = _make_member(db_session)
+    followed_two = _make_member(db_session)
+    follower_one_user = find_user_by_username(db_session, follower_one)
+    follower_two_user = find_user_by_username(db_session, follower_two)
+    follower_three_user = find_user_by_username(db_session, follower_three)
+    followed_one_user = find_user_by_username(db_session, followed_one)
+    followed_two_user = find_user_by_username(db_session, followed_two)
+    assert follower_one_user and follower_two_user and follower_three_user
+    assert followed_one_user and followed_two_user
+    _add_follow(db_session, follower_one_user.id, user.id)
+    _add_follow(db_session, follower_two_user.id, user.id)
+    _add_follow(db_session, follower_three_user.id, user.id)
+    _add_follow(db_session, user.id, followed_one_user.id)
+    _add_follow(db_session, user.id, followed_two_user.id)
+
+    profile = get_profile(username, db_session)
+
+    assert profile.followers_count == 3
+    assert profile.following_count == 2
+
+
+# AC-013: a member with no relationships shows zero counts.
+def test_ac013_get_profile_returns_zero_counts_with_no_relationships(
+    db_session: Session,
+) -> None:
+    username = _make_member(db_session)
+
+    profile = get_profile(username, db_session)
+
+    assert profile.followers_count == 0
+    assert profile.following_count == 0
+
+
+# AC-014: a new follow is reflected in the follower count on the next profile read.
+def test_ac014_get_profile_reflects_a_new_follow(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    follower_username = _make_member(db_session)
+    follower_user = find_user_by_username(db_session, follower_username)
+    assert follower_user is not None
+
+    before = get_profile(username, db_session)
+    _add_follow(db_session, follower_user.id, user.id)
+    after = get_profile(username, db_session)
+
+    assert before.followers_count == 0
+    assert after.followers_count == 1
+
+
+# AC-014: an unfollow is reflected in the follower count on the next profile read.
+def test_ac014_get_profile_reflects_an_unfollow(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    follower_username = _make_member(db_session)
+    follower_user = find_user_by_username(db_session, follower_username)
+    assert follower_user is not None
+    _add_follow(db_session, follower_user.id, user.id)
+
+    before = get_profile(username, db_session)
+    db_session.query(Follow).filter(
+        Follow.follower_id == follower_user.id, Follow.followed_id == user.id
+    ).delete()
+    db_session.commit()
+    after = get_profile(username, db_session)
+
+    assert before.followers_count == 1
+    assert after.followers_count == 0
 
 
 # AC-011: an unknown username is reported as not found for the posts list too.

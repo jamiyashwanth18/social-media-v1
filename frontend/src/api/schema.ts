@@ -96,12 +96,37 @@ export interface paths {
         };
         /**
          * Get Profile
-         * @description AC-011, AC-012: the public profile for `username`.
+         * @description AC-011, AC-012: the public profile for `username`. Follower/following counts
+         *     are recomputed from the `follows` table on every call (AC-013, AC-014).
          */
         get: operations["get_profile_users__username__get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow User
+         * @description AC-014: `current` follows the member named by `user_id`, if not already.
+         */
+        post: operations["follow_user_users__user_id__follow_post"];
+        /**
+         * Unfollow User
+         * @description AC-014: `current` unfollows the member named by `user_id`, if currently followed.
+         */
+        delete: operations["unfollow_user_users__user_id__follow_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -151,6 +176,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * FollowResponse
+         * @description Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's
+         *     current state after the call (AC-014).
+         */
+        FollowResponse: {
+            /** Following */
+            following: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -444,6 +478,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_user_users__user_id__follow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowResponse"];
+                };
+            };
+            /** @description No profile exists for this username. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_user_users__user_id__follow_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowResponse"];
                 };
             };
             /** @description No profile exists for this username. */

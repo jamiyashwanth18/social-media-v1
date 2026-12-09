@@ -154,7 +154,7 @@
           "Users"
         ],
         "summary": "Get Profile",
-        "description": "AC-011, AC-012: the public profile for `username`.",
+        "description": "AC-011, AC-012: the public profile for `username`. Follower/following counts\nare recomputed from the `follows` table on every call (AC-013, AC-014).",
         "operationId": "get_profile_users__username__get",
         "parameters": [
           {
@@ -176,6 +176,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user_id}/follow": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Follow User",
+        "description": "AC-014: `current` follows the member named by `user_id`, if not already.",
+        "operationId": "follow_user_users__user_id__follow_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile exists for this username."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Unfollow User",
+        "description": "AC-014: `current` unfollows the member named by `user_id`, if currently followed.",
+        "operationId": "unfollow_user_users__user_id__follow_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowResponse"
                 }
               }
             }
@@ -293,6 +397,20 @@
   },
   "components": {
     "schemas": {
+      "FollowResponse": {
+        "properties": {
+          "following": {
+            "type": "boolean",
+            "title": "Following"
+          }
+        },
+        "type": "object",
+        "required": [
+          "following"
+        ],
+        "title": "FollowResponse",
+        "description": "Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's\ncurrent state after the call (AC-014)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {

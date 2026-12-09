@@ -96,6 +96,14 @@ class ProfileResponse(ApiModel):
     following_count: int
 
 
+class FollowResponse(ApiModel):
+    """Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's
+    current state after the call (AC-014).
+    """
+
+    following: bool
+
+
 class PostRead(ApiModel):
     """One post, as it appears in a member's public post list (AC-011)."""
 

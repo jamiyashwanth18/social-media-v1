@@ -103,6 +103,71 @@ describe("Profile public profile", () => {
   });
 });
 
+describe("Profile follower and following counts", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  function countFor(label: string) {
+    return screen.getByText(label).previousElementSibling?.textContent;
+  }
+
+  it("[AC-013] shows the follower count and following count from the profile endpoint", async () => {
+    vi.mocked(api.GET).mockImplementation(async (path: string) => {
+      if (path === "/users/{username}")
+        return {
+          data: { ...PROFILE, followersCount: 3, followingCount: 2 },
+          error: undefined,
+        };
+      if (path === "/users/{username}/posts") return { data: POSTS, error: undefined };
+      return { data: undefined, error: undefined };
+    });
+
+    renderScreen();
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("3");
+    expect(countFor("Following")).toBe("2");
+  });
+
+  it("[AC-014] reflects updated follower and following counts after the profile reloads", async () => {
+    vi.mocked(api.GET)
+      .mockImplementationOnce(async () => ({
+        data: { ...PROFILE, followersCount: 3, followingCount: 2 },
+        error: undefined,
+      }))
+      .mockImplementationOnce(async () => ({ data: POSTS, error: undefined }))
+      .mockImplementation(async (path: string) => {
+        if (path === "/users/{username}")
+          return {
+            data: { ...PROFILE, followersCount: 4, followingCount: 1 },
+            error: undefined,
+          };
+        if (path === "/users/{username}/posts") return { data: POSTS, error: undefined };
+        return { data: undefined, error: undefined };
+      });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <Profile />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("3");
+    expect(countFor("Following")).toBe("2");
+
+    unmount();
+    renderScreen();
+
+    await screen.findByText("Followers");
+    expect(countFor("Followers")).toBe("4");
+    expect(countFor("Following")).toBe("1");
+  });
+});
+
 describe("Profile sign out", () => {
   beforeEach(() => {
     vi.mocked(api.GET).mockReset();
