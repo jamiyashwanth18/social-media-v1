@@ -84,6 +84,14 @@ class LogoutResponse(ApiModel):
     revoked: bool = True
 
 
+class DeleteAccountResponse(ApiModel):
+    """Body of DELETE /account: confirms the account and its data were removed or
+    anonymised and every active session was ended (AC-008, AC-009, NFR-004, NFR-007).
+    """
+
+    deleted: bool = True
+
+
 class EditProfileRequest(ApiModel):
     """What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
 

@@ -10,12 +10,19 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, _now, ensure_user, find_user_by_username
-from app.models import Follow, Post
+from app.auth import USER_ROLE, _now, ensure_user, find_user, find_user_by_username, issue_session
+from app.models import Follow, Post, UserSession
 from app.routers.posts import get_home_feed
-from app.routers.users import edit_profile, get_profile, get_profile_posts, unfollow_user
+from app.routers.users import (
+    delete_account,
+    edit_profile,
+    get_profile,
+    get_profile_posts,
+    unfollow_user,
+)
 from app.schemas import EditProfileRequest
 
 
@@ -302,3 +309,58 @@ def test_ac028_unfollow_user_raises_user_not_found_for_an_unknown_id(
         unfollow_user(str(uuid4()), db_session, follower)
 
     assert excinfo.value.status_code == 404
+
+
+# AC-008, NFR-007: deleting the account removes the account itself, its posts and
+# every follow relationship it was part of, on either side.
+def test_ac008_delete_account_removes_account_posts_and_follows(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    _add_post(db_session, user.id, "my post", age=timedelta(minutes=1))
+    other_username = _make_member(db_session)
+    other = find_user_by_username(db_session, other_username)
+    assert other is not None
+    _add_follow(db_session, user.id, other.id)
+    _add_follow(db_session, other.id, user.id)
+
+    result = delete_account(db_session, user)
+
+    assert result.deleted is True
+    assert find_user_by_username(db_session, username) is None
+    assert db_session.query(Post).filter(Post.user_id == user.id).first() is None
+    remaining_follows = (
+        db_session.query(Follow)
+        .filter((Follow.follower_id == user.id) | (Follow.followed_id == user.id))
+        .first()
+    )
+    assert remaining_follows is None
+
+
+# AC-009: once the account is deleted, signing in with the old credentials fails
+# because the account no longer exists.
+def test_ac009_delete_account_makes_old_credentials_unusable(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    email = user.email
+
+    delete_account(db_session, user)
+
+    assert find_user(db_session, email) is None
+
+
+# AC-008, NFR-004: deleting the account ends every active session, not just the one
+# that performed the deletion.
+def test_ac008_delete_account_ends_every_active_session(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    issue_session(db_session, user)
+    issue_session(db_session, user)
+    db_session.commit()
+
+    delete_account(db_session, user)
+
+    sessions = db_session.scalars(select(UserSession).where(UserSession.user_id == user.id)).all()
+    assert sessions == []

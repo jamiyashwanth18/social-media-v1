@@ -9,6 +9,14 @@ vi.mock("@/api/client", () => ({
   api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 
+function openDeleteConfirmation() {
+  fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+  fireEvent.click(
+    screen.getByLabelText("I understand my posts and data will be removed permanently."),
+  );
+}
+
 function renderScreen() {
   render(
     <MemoryRouter>
@@ -324,5 +332,54 @@ describe("Profile sign out", () => {
 
     await vi.waitFor(() => expect(api.POST).toHaveBeenCalledWith("/auth/logout"));
     await vi.waitFor(() => expect(window.localStorage.getItem("session_token")).toBeNull());
+  });
+});
+
+describe("Profile account deletion", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    mockPublicProfile();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-008] confirming deletion calls the delete endpoint, ends the session and shows the deleted state", async () => {
+    vi.mocked(api.DELETE).mockResolvedValue({ data: { deleted: true }, response: new Response() });
+
+    renderScreen();
+    openDeleteConfirmation();
+    fireEvent.click(screen.getByRole("button", { name: "Delete account permanently" }));
+
+    await vi.waitFor(() => expect(api.DELETE).toHaveBeenCalledWith("/account"));
+    expect(await screen.findByText("Your account is deleted")).toBeInTheDocument();
+    expect(window.localStorage.getItem("session_token")).toBeNull();
+  });
+
+  it("[AC-008] shows an error and does not sign out when the delete call fails", async () => {
+    vi.mocked(api.DELETE).mockResolvedValue({
+      error: { detail: "Could not delete." },
+      response: new Response(null, { status: 500 }),
+    });
+
+    renderScreen();
+    openDeleteConfirmation();
+    fireEvent.click(screen.getByRole("button", { name: "Delete account permanently" }));
+
+    expect(
+      await screen.findByText("Your account could not be deleted. Try again shortly."),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem("session_token")).not.toBeNull();
+    expect(screen.queryByText("Your account is deleted")).not.toBeInTheDocument();
+  });
+
+  it("[AC-010] cancelling the confirmation never calls the delete endpoint and leaves the account unchanged", async () => {
+    renderScreen();
+    openDeleteConfirmation();
+    fireEvent.click(screen.getByRole("button", { name: "Keep my account" }));
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+    expect(screen.queryByText("Your account is deleted")).not.toBeInTheDocument();
   });
 });

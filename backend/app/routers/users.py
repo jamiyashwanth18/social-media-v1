@@ -11,14 +11,15 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
 from app.errors import NOT_FOLLOWING, NOT_SIGNED_IN, SELF_FOLLOW_NOT_ALLOWED, USER_NOT_FOUND
-from app.models import Follow, Post, User
+from app.models import Follow, Post, User, UserSession
 from app.schemas import (
+    DeleteAccountResponse,
     EditProfileRequest,
     FollowResponse,
     PostRead,
@@ -155,6 +156,35 @@ def get_profile_posts(
         page_size=page_size,
         total=total,
     )
+
+
+@account_router.delete(
+    "",
+    responses={NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail}},
+)
+def delete_account(
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> DeleteAccountResponse:
+    """AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and
+    data and ends every active session, including one opened on another device
+    (NFR-004). Posts and follow relationships are removed; replies and likes have no
+    table of their own yet in this data model, so there is nothing further to remove
+    for them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it
+    by email, so a later sign-in with the old credentials fails (AC-009)."""
+    # Deleted outright, not merely revoked: `users.id` is a foreign key on `sessions`,
+    # so a row left behind would block deleting the account itself, and a deleted
+    # session ends it just as surely (current_user can no longer find it).
+    db.execute(delete(UserSession).where(UserSession.user_id == current.id))
+    db.execute(
+        delete(Follow).where(
+            (Follow.follower_id == current.id) | (Follow.followed_id == current.id)
+        )
+    )
+    db.execute(delete(Post).where(Post.user_id == current.id))
+    db.delete(current)
+    db.commit()
+    return DeleteAccountResponse(deleted=True)
 
 
 @account_router.patch(

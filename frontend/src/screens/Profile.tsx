@@ -99,6 +99,8 @@ export default function Screen() {
   const [confirming, setConfirming] = React.useState(false);
   const [ack, setAck] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [ownListState, setOwnListState] = React.useState("ready");
 
   // AC-011, AC-012: the public profile and its posts, loaded from the public endpoints.
@@ -217,6 +219,24 @@ export default function Screen() {
     setProfile({ display_name: data.displayName, bio: data.bio });
     setEditing(false);
     setSaved(true);
+  }
+
+  // AC-008, AC-010, NFR-004, NFR-007: deletes the account and its data through DELETE
+  // /account, then ends the session locally too so this device can no longer reach a
+  // member-only page. Cancelling instead (the "Keep my account" button) never calls
+  // this, so the account and its data stay unchanged.
+  async function handleDeleteAccount() {
+    if (!ack || deleting) return;
+    setDeleting(true);
+    setDeleteError(false);
+    const { error } = await api.DELETE("/account");
+    setDeleting(false);
+    if (error) {
+      setDeleteError(true);
+      return;
+    }
+    clearSessionToken();
+    setDeleted(true);
   }
 
   async function handleSignOut() {
@@ -785,9 +805,18 @@ export default function Screen() {
                       I understand my posts and data will be removed permanently.
                     </Label>
                   </div>
+                  {deleteError && (
+                    <p className="mt-3 text-sm" style={{ color: brand.primaryColor }} role="alert">
+                      <AlertCircle
+                        className="mr-2 inline h-4 w-4 align-[-3px]"
+                        aria-hidden="true"
+                      />
+                      Your account could not be deleted. Try again shortly.
+                    </p>
+                  )}
                   <Button
-                    disabled={!ack}
-                    onClick={() => ack && setDeleted(true)}
+                    disabled={!ack || deleting}
+                    onClick={handleDeleteAccount}
                     className={
                       "mt-4 min-h-[44px] w-full px-4 font-medium transition-opacity " + focusCls
                     }
@@ -801,12 +830,13 @@ export default function Screen() {
                       ...focusStyle,
                     }}
                   >
-                    Delete account permanently
+                    {deleting ? "Deleting…" : "Delete account permanently"}
                   </Button>
                   <Button
                     onClick={() => {
                       setConfirming(false);
                       setAck(false);
+                      setDeleteError(false);
                     }}
                     className={"mt-2 min-h-[44px] w-full px-4 " + focusCls}
                     style={{

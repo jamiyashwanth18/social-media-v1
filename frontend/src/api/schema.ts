@@ -155,6 +155,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Account
+         * @description AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and
+         *     data and ends every active session, including one opened on another device
+         *     (NFR-004). Posts and follow relationships are removed; replies and likes have no
+         *     table of their own yet in this data model, so there is nothing further to remove
+         *     for them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it
+         *     by email, so a later sign-in with the old credentials fails (AC-009).
+         */
+        delete: operations["delete_account_account_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/profile": {
         parameters: {
             query?: never;
@@ -261,6 +286,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * DeleteAccountResponse
+         * @description Body of DELETE /account: confirms the account and its data were removed or
+         *     anonymised and every active session was ended (AC-008, AC-009, NFR-004, NFR-007).
+         */
+        DeleteAccountResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
         /**
          * EditProfileRequest
          * @description What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
@@ -753,6 +790,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    delete_account_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteAccountResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
