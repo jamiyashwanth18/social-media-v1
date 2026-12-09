@@ -155,6 +155,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Account
+         * @description AC-008, AC-009, NFR-004, NFR-007: permanently deletes `current`'s account and
+         *     data and ends every active session, including one opened on another device
+         *     (NFR-004). Posts and follow relationships are removed; replies and likes have no
+         *     table of their own yet in this data model, so there is nothing further to remove
+         *     for them. Once `current` is deleted, `find_user` (app/auth.py) no longer finds it
+         *     by email, so a later sign-in with the old credentials fails (AC-009).
+         */
+        delete: operations["delete_account_account_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/profile": {
         parameters: {
             query?: never;
@@ -210,10 +235,18 @@ export interface paths {
         get: operations["get_post_posts__post_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Post
+         * @description AC-022, AC-023, NFR-006: owner-only delete, removed from every feed.
+         */
+        delete: operations["delete_post_posts__post_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit Post
+         * @description AC-020, AC-021, NFR-006: owner-only edit, marks the post as edited.
+         */
+        patch: operations["edit_post_posts__post_id__patch"];
         trace?: never;
     };
     "/feed/home": {
@@ -225,8 +258,9 @@ export interface paths {
         };
         /**
          * Get Home Feed
-         * @description AC-026: `current`'s home feed -- the posts of every member they follow, newest
-         *     first, so a member's future posts appear here as soon as `current` follows them.
+         * @description AC-029, AC-030, AC-031: `current`'s home feed -- the posts of every member they
+         *     follow, newest first, 20 per page, so a new follow's future posts appear here and an
+         *     empty feed is reported rather than raised.
          */
         get: operations["get_home_feed_feed_home_get"];
         put?: never;
@@ -262,6 +296,31 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * DeleteAccountResponse
+         * @description Body of DELETE /account: confirms the account and its data were removed or
+         *     anonymised and every active session was ended (AC-008, AC-009, NFR-004, NFR-007).
+         */
+        DeleteAccountResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
+         * DeletePostResponse
+         * @description Body of DELETE /posts/{id}: confirms the post was removed from its own endpoint,
+         *     the owner's post list, every follower's home feed and the explore timeline (US-009,
+         *     AC-022).
+         */
+        DeletePostResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
          * EditProfileRequest
          * @description What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
          *
@@ -290,9 +349,9 @@ export interface components {
         };
         /**
          * HomeFeedResponse
-         * @description Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
-         *     the posts of every member they follow, newest first, so a new follow's future
-         *     posts appear here (AC-026).
+         * @description Body of GET /feed/home: the signed-in member's home feed, paginated 20 per page
+         *     (US-013, AC-031) -- the posts of every member they follow, newest first (AC-029), an
+         *     empty list when they follow nobody or those they follow have not posted (AC-030).
          */
         HomeFeedResponse: {
             /** Posts */
@@ -362,9 +421,23 @@ export interface components {
             text: string;
         };
         /**
+         * PostEditRequest
+         * @description What a signed-in member submits to PATCH /posts/{id} to edit their own post's
+         *     text (US-008, AC-020).
+         *
+         *     No length or emptiness constraint here: like `PostCreateRequest`, AC-020's character
+         *     limit and empty-text checks are each reported with their own message and a 400, not
+         *     the generic 422 a Field constraint would produce, so the check runs in the route body.
+         */
+        PostEditRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
          * PostRead
-         * @description One post, as it appears in a member's public post list (AC-011) or right after
-         *     it is published (AC-017).
+         * @description One post, as it appears in a member's public post list (AC-011), right after it
+         *     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
+         *     `True` once the owner has changed its text.
          */
         PostRead: {
             /** Id */
@@ -376,6 +449,11 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /**
+             * Edited
+             * @default false
+             */
+            edited: boolean;
         };
         /**
          * ProfilePostsResponse
@@ -756,6 +834,33 @@ export interface operations {
             };
         };
     };
+    delete_account_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteAccountResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     edit_profile_account_profile_patch: {
         parameters: {
             query?: never;
@@ -862,6 +967,121 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PostRead"];
                 };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_posts__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You are not permitted to delete this post. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_post_posts__post_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Enter some text for your post. / Post text exceeds the 500 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You are not permitted to edit this post. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No post exists with this id. */
             404: {

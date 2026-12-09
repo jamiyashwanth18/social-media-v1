@@ -61,3 +61,13 @@ POST_TEXT_TOO_LONG = ApiError(
 
 # GET /posts/{id} (AC-017): no post exists with this id.
 POST_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No post exists with this id.")
+
+# PATCH /posts/{id} (AC-021, NFR-006): the signed-in member is not this post's owner.
+POST_EDIT_NOT_PERMITTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "You are not permitted to edit this post."
+)
+
+# DELETE /posts/{id} (AC-023, NFR-006): the signed-in member is not this post's owner.
+POST_DELETE_NOT_PERMITTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "You are not permitted to delete this post."
+)

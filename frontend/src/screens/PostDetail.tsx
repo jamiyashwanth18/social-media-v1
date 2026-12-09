@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
+import { api } from "@/api/client";
 
 const { Button, Textarea, Label, Badge, Avatar, Empty } = UI;
 
@@ -123,6 +124,7 @@ export default function Screen() {
   const [editError, setEditError] = React.useState("");
   const [confirmPost, setConfirmPost] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState("");
   const [liked, setLiked] = React.useState(false);
   const [likes, setLikes] = React.useState(34);
   const [replies, setReplies] = React.useState(INITIAL_REPLIES);
@@ -150,6 +152,21 @@ export default function Screen() {
 
   const askSignIn = (what) => setPrompt(what);
 
+  const deletePost = () => {
+    setConfirmPost(false);
+    (async () => {
+      const { error: apiError } = await api.DELETE("/posts/{post_id}", {
+        params: { path: { post_id: POST.id } },
+      });
+      if (apiError) {
+        setDeleteError(apiError.detail || "Something went wrong. Try again.");
+        return;
+      }
+      setDeleteError("");
+      setDeleted(true);
+    })();
+  };
+
   const saveEdit = (e) => {
     e.preventDefault();
     const text = draft.trim();
@@ -158,10 +175,20 @@ export default function Screen() {
       return setEditError(
         `You are ${text.length - LIMIT} characters over the ${LIMIT} limit. Trim it, then save.`,
       );
-    setContent(text);
-    setIsEdited(true);
-    setEditing(false);
-    setEditError("");
+    (async () => {
+      const { data, error: apiError } = await api.PATCH("/posts/{post_id}", {
+        params: { path: { post_id: POST.id } },
+        body: { text },
+      });
+      if (apiError || !data) {
+        setEditError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      setContent(data.content);
+      setIsEdited(data.edited);
+      setEditing(false);
+      setEditError("");
+    })();
   };
 
   const sendReply = (e) => {
@@ -487,10 +514,7 @@ export default function Screen() {
                       Keep the post
                     </Button>
                     <Button
-                      onClick={() => {
-                        setConfirmPost(false);
-                        setDeleted(true);
-                      }}
+                      onClick={deletePost}
                       style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
                     >
                       Delete post
@@ -498,6 +522,8 @@ export default function Screen() {
                   </span>
                 </div>
               ) : null}
+
+              {deleteError ? <Notice>{deleteError}</Notice> : null}
 
               <div
                 className="mt-7 flex flex-wrap items-center gap-5"
