@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, _now, ensure_user, find_user, find_user_by_username, issue_session
 from app.models import Follow, Post, UserSession
-from app.routers.posts import get_home_feed
+from app.routers.feed import get_home_feed
 from app.routers.users import (
     delete_account,
     edit_profile,

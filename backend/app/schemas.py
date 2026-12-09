@@ -179,9 +179,9 @@ class ProfilePostsResponse(ApiModel):
 
 
 class HomeFeedResponse(ApiModel):
-    """Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
-    the posts of every member they follow, newest first, so a new follow's future
-    posts appear here (AC-026).
+    """Body of GET /feed/home: the signed-in member's home feed, paginated 20 per page
+    (US-013, AC-031) -- the posts of every member they follow, newest first (AC-029), an
+    empty list when they follow nobody or those they follow have not posted (AC-030).
     """
 
     posts: list[PostRead]

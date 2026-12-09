@@ -258,8 +258,9 @@ export interface paths {
         };
         /**
          * Get Home Feed
-         * @description AC-026: `current`'s home feed -- the posts of every member they follow, newest
-         *     first, so a member's future posts appear here as soon as `current` follows them.
+         * @description AC-029, AC-030, AC-031: `current`'s home feed -- the posts of every member they
+         *     follow, newest first, 20 per page, so a new follow's future posts appear here and an
+         *     empty feed is reported rather than raised.
          */
         get: operations["get_home_feed_feed_home_get"];
         put?: never;
@@ -348,9 +349,9 @@ export interface components {
         };
         /**
          * HomeFeedResponse
-         * @description Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --
-         *     the posts of every member they follow, newest first, so a new follow's future
-         *     posts appear here (AC-026).
+         * @description Body of GET /feed/home: the signed-in member's home feed, paginated 20 per page
+         *     (US-013, AC-031) -- the posts of every member they follow, newest first (AC-029), an
+         *     empty list when they follow nobody or those they follow have not posted (AC-030).
          */
         HomeFeedResponse: {
             /** Posts */

@@ -17,65 +17,8 @@ const { X, Bell, Home, AlertCircle, CheckCircle } = Icons;
 
 const CHAR_LIMIT = 500;
 const PAGE = 5;
+const HOME_PAGE_SIZE = 20;
 const ME = { name: "Yashwanth Jami", handle: "yashj" };
-
-const HOME_POSTS = [
-  {
-    id: "p-8841",
-    name: "Mira Halvorsen",
-    handle: "mirahal",
-    time: "12m",
-    likes: 14,
-    replies: 3,
-    body: "Rewrote the opening of chapter four on the tram. Four stops, ninety words, and the first one that does not lie.",
-  },
-  {
-    id: "p-8838",
-    name: "Tobias Reinhardt",
-    handle: "treinhardt",
-    time: "47m",
-    likes: 6,
-    replies: 1,
-    body: "The bakery on Kongens Gate has gone back to proofing overnight. You can tell from the crust before you taste anything.",
-  },
-  {
-    id: "p-8830",
-    name: "Ada Nwachukwu",
-    handle: "adanwa",
-    time: "2h",
-    likes: 58,
-    replies: 11,
-    body: "Six years in and I still write the migration by hand before I let the tool generate it. Not pride. I just want to know what it will do at 3am.",
-  },
-  {
-    id: "p-8822",
-    name: "Jonas Lindqvist",
-    handle: "jlindqvist",
-    time: "5h",
-    likes: 23,
-    replies: 2,
-    edited: true,
-    body: "Winter light here lasts about four hours. You learn to schedule the things that need a window.",
-  },
-  {
-    id: "p-8810",
-    name: "Priya Raman",
-    handle: "priyaraman",
-    time: "22:10",
-    likes: 97,
-    replies: 19,
-    body: "Finished the last of my grandmother's cardamom. I rationed it for two years. Tomorrow I buy ordinary cardamom and get on with it.",
-  },
-  {
-    id: "p-8804",
-    name: "Helene Dubois",
-    handle: "helenedubois",
-    time: "19:02",
-    likes: 41,
-    replies: 7,
-    body: "A reader wrote to say she read the book twice in one week. I have not read anything twice since 2019.",
-  },
-];
 
 const EXPLORE_POSTS = [
   {
@@ -243,6 +186,49 @@ function PostRow({ post, t, isNew, onOpen, onReply }) {
   );
 }
 
+// AC-029: one home-feed post, newest first -- the API returns content, a timestamp and
+// whether it was edited, with no author details, so the row shows only those.
+function HomeRow({ post, t, isNew, onOpen, onReply }) {
+  return (
+    <li className={"border-t py-6 " + (isNew ? "vlv-enter" : "")} style={{ borderColor: t.hair }}>
+      <div className="flex items-center justify-between gap-3">
+        <p
+          className="text-xs uppercase tracking-[0.16em]"
+          style={{ color: t.accent, fontVariantNumeric: "tabular-nums" }}
+        >
+          {post.time}
+        </p>
+        {post.edited ? (
+          <span className="text-xs" style={{ color: t.muted }}>
+            Edited
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-3 max-w-[62ch] text-[16px] leading-relaxed" style={{ color: t.text }}>
+        {post.body}
+      </p>
+      <div className="mt-4 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onReply(post)}
+          className="min-h-11 rounded-[6px] px-3 text-sm transition-colors"
+          style={{ color: t.muted }}
+        >
+          Reply
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpen(post)}
+          className="min-h-11 rounded-[6px] px-3 text-sm transition-colors"
+          style={{ color: t.accent }}
+        >
+          Read thread
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export default function Screen() {
   const navigate = useNavigate();
   const t = {
@@ -263,19 +249,56 @@ export default function Screen() {
   const [newId, setNewId] = React.useState(null);
   const [posted, setPosted] = React.useState(false);
   const [posting, setPosting] = React.useState(false);
-  const [shown, setShown] = React.useState({ home: PAGE, explore: PAGE });
+  const [shown, setShown] = React.useState({ explore: PAGE });
   const [prompt, setPrompt] = React.useState(null);
   const area = React.useRef(null);
   const timer = React.useRef(null);
+
+  // AC-029, AC-030, AC-031: the home feed itself, loaded from GET /feed/home --
+  // the posts of the members `current` follows, newest first, 20 per page.
+  const [homeStatus, setHomeStatus] = React.useState("loading");
+  const [homePosts, setHomePosts] = React.useState([]);
+  const [homePage, setHomePage] = React.useState(1);
+  const [homeTotal, setHomeTotal] = React.useState(0);
+  const [homeLoadingMore, setHomeLoadingMore] = React.useState(false);
+
+  async function loadHomeFeed(page) {
+    if (page === 1) setHomeStatus("loading");
+    else setHomeLoadingMore(true);
+    const { data, error: apiError } = await api.GET("/feed/home", {
+      params: { query: { page, page_size: HOME_PAGE_SIZE } },
+    });
+    if (apiError || !data) {
+      if (page === 1) setHomeStatus("error");
+      setHomeLoadingMore(false);
+      return;
+    }
+    setHomePosts((prev) => (page === 1 ? data.posts : prev.concat(data.posts)));
+    setHomePage(data.page);
+    setHomeTotal(data.total);
+    setHomeLoadingMore(false);
+    setHomeStatus("ready");
+  }
+
+  React.useEffect(() => {
+    loadHomeFeed(1);
+  }, []);
 
   React.useEffect(() => () => clearTimeout(timer.current), []);
 
   const left = CHAR_LIMIT - draft.length;
   const over = left < 0;
   const pct = Math.min(draft.length / CHAR_LIMIT, 1);
-  const base = tab === "home" ? HOME_POSTS : EXPLORE_POSTS;
-  const all = mine.concat(base);
-  const visible = all.slice(0, shown[tab]);
+  const all = mine.concat(EXPLORE_POSTS);
+  const visible = all.slice(0, shown.explore);
+  const homeAll = mine.concat(
+    homePosts.map((p) => ({
+      id: p.id,
+      time: formatTime(p.createdAt),
+      body: p.content,
+      edited: p.edited,
+    })),
+  );
 
   function publish(e) {
     e.preventDefault();
@@ -330,13 +353,17 @@ export default function Screen() {
   }
 
   function refresh() {
+    if (tab === "home") {
+      loadHomeFeed(1);
+      return;
+    }
     setState("loading");
     timer.current = setTimeout(() => setState("ready"), 700);
   }
 
   function onReply(post) {
     if (member) navigate("post-detail");
-    else setPrompt(post.name.split(" ")[0]);
+    else setPrompt(post.name ? post.name.split(" ")[0] : "them");
   }
 
   const css =
@@ -584,7 +611,116 @@ export default function Screen() {
         </div>
 
         <section className="mt-2">
-          {state === "loading" ? (
+          {tab === "home" ? (
+            homeStatus === "loading" ? (
+              <div aria-busy="true" className="space-y-px">
+                <p className="sr-only">Loading your home feed.</p>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="border-t py-6" style={{ borderColor: t.hair }}>
+                    <div
+                      className="h-3 w-10 animate-pulse rounded-[6px]"
+                      style={{ backgroundColor: t.raised }}
+                    />
+                    <div className="mt-3 space-y-3">
+                      <div
+                        className="h-4 w-full animate-pulse rounded-[6px]"
+                        style={{ backgroundColor: t.surface }}
+                      />
+                      <div
+                        className="h-4 w-2/3 animate-pulse rounded-[6px]"
+                        style={{ backgroundColor: t.surface }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : homeStatus === "error" ? (
+              <div
+                className="rounded-[6px] border p-6"
+                style={{ borderColor: t.hair, backgroundColor: t.surface }}
+              >
+                <h3
+                  className="flex items-center gap-2 text-lg"
+                  style={{ fontFamily: brand.fontHeading }}
+                >
+                  <AlertCircle size={16} aria-hidden="true" style={{ color: t.accent }} /> Your home
+                  feed did not load
+                </h3>
+                <p className="mt-2 max-w-[60ch] text-sm leading-relaxed" style={{ color: t.muted }}>
+                  The server did not answer in time. Anything you have typed above is still here.
+                </p>
+                <Button
+                  className="mt-5 min-h-11"
+                  onClick={() => loadHomeFeed(1)}
+                  style={{
+                    backgroundColor: t.accent,
+                    color: brand.backgroundColor,
+                    borderRadius: brand.radius,
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : homeAll.length === 0 ? (
+              <Empty
+                title="Your home feed is quiet"
+                description="You are not following anyone who has posted yet. The explore timeline is the fastest way to find people worth reading."
+                action={
+                  <Button
+                    className="min-h-11"
+                    onClick={() => setTab("explore")}
+                    style={{
+                      backgroundColor: t.accent,
+                      color: brand.backgroundColor,
+                      borderRadius: brand.radius,
+                    }}
+                  >
+                    Browse explore
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <ol className="list-none">
+                  {homeAll.map((p) => (
+                    <HomeRow
+                      key={p.id}
+                      post={p}
+                      t={t}
+                      isNew={p.id === newId}
+                      onOpen={() => navigate("post-detail")}
+                      onReply={onReply}
+                    />
+                  ))}
+                </ol>
+                <div className="border-t pt-6" style={{ borderColor: t.hair }}>
+                  {homePosts.length < homeTotal ? (
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Button
+                        variant="secondary"
+                        className="min-h-11 border bg-transparent px-5"
+                        style={{ borderColor: t.hair, color: t.text }}
+                        disabled={homeLoadingMore}
+                        onClick={() => loadHomeFeed(homePage + 1)}
+                      >
+                        {homeLoadingMore ? "Loading…" : "Load older thoughts"}
+                      </Button>
+                      <p
+                        className="text-sm"
+                        style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}
+                      >
+                        Showing {homePosts.length} of {homeTotal}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm" style={{ color: t.muted }}>
+                      That is everything from the people you follow.
+                    </p>
+                  )}
+                </div>
+              </>
+            )
+          ) : state === "loading" ? (
             <div aria-busy="true" className="space-y-px">
               <p className="sr-only">Loading the timeline.</p>
               {[0, 1, 2].map((i) => (
@@ -645,49 +781,26 @@ export default function Screen() {
               </Button>
             </div>
           ) : state === "empty" ? (
-            tab === "home" ? (
-              <Empty
-                title="Your home feed is quiet"
-                description="You are not following anyone who has posted yet. The explore timeline is the fastest way to find people worth reading."
-                action={
-                  <Button
-                    className="min-h-11"
-                    onClick={() => {
-                      setTab("explore");
-                      setState("ready");
-                    }}
-                    style={{
-                      backgroundColor: t.accent,
-                      color: brand.backgroundColor,
-                      borderRadius: brand.radius,
-                    }}
-                  >
-                    Browse explore
-                  </Button>
-                }
-              />
-            ) : (
-              <Empty
-                title="Nothing has been posted yet"
-                description="When members start sharing thoughts, the newest ones land here within seconds."
-                action={
-                  <Button
-                    className="min-h-11"
-                    onClick={() => {
-                      setState("ready");
-                      if (area.current) area.current.focus();
-                    }}
-                    style={{
-                      backgroundColor: t.accent,
-                      color: brand.backgroundColor,
-                      borderRadius: brand.radius,
-                    }}
-                  >
-                    Write the first thought
-                  </Button>
-                }
-              />
-            )
+            <Empty
+              title="Nothing has been posted yet"
+              description="When members start sharing thoughts, the newest ones land here within seconds."
+              action={
+                <Button
+                  className="min-h-11"
+                  onClick={() => {
+                    setState("ready");
+                    if (area.current) area.current.focus();
+                  }}
+                  style={{
+                    backgroundColor: t.accent,
+                    color: brand.backgroundColor,
+                    borderRadius: brand.radius,
+                  }}
+                >
+                  Write the first thought
+                </Button>
+              }
+            />
           ) : (
             <>
               <ol className="list-none">
@@ -703,14 +816,14 @@ export default function Screen() {
                 ))}
               </ol>
               <div className="border-t pt-6" style={{ borderColor: t.hair }}>
-                {shown[tab] < all.length ? (
+                {shown.explore < all.length ? (
                   <div className="flex flex-wrap items-center gap-4">
                     <Button
                       variant="secondary"
                       className="min-h-11 border bg-transparent px-5"
                       style={{ borderColor: t.hair, color: t.text }}
                       onClick={() =>
-                        setShown(Object.assign({}, shown, { [tab]: shown[tab] + PAGE }))
+                        setShown(Object.assign({}, shown, { explore: shown.explore + PAGE }))
                       }
                     >
                       Load older thoughts

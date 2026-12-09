@@ -688,10 +688,10 @@
     "/feed/home": {
       "get": {
         "tags": [
-          "Posts"
+          "Feed"
         ],
         "summary": "Get Home Feed",
-        "description": "AC-026: `current`'s home feed -- the posts of every member they follow, newest\nfirst, so a member's future posts appear here as soon as `current` follows them.",
+        "description": "AC-029, AC-030, AC-031: `current`'s home feed -- the posts of every member they\nfollow, newest first, 20 per page, so a new follow's future posts appear here and an\nempty feed is reported rather than raised.",
         "operationId": "get_home_feed_feed_home_get",
         "security": [
           {
@@ -880,7 +880,7 @@
           "total"
         ],
         "title": "HomeFeedResponse",
-        "description": "Body of GET /feed/home: the signed-in member's home feed, paginated (US-011) --\nthe posts of every member they follow, newest first, so a new follow's future\nposts appear here (AC-026)."
+        "description": "Body of GET /feed/home: the signed-in member's home feed, paginated 20 per page\n(US-013, AC-031) -- the posts of every member they follow, newest first (AC-029), an\nempty list when they follow nobody or those they follow have not posted (AC-030)."
       },
       "LoginRequest": {
         "properties": {
