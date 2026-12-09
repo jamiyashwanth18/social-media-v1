@@ -137,13 +137,17 @@ class PostCreateRequest(ApiModel):
 class PostRead(ApiModel):
     """One post, as it appears in a member's public post list (AC-011), right after it
     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
-    `True` once the owner has changed its text.
+    `True` once the owner has changed its text. `like_count` is how many members have
+    liked it and `liked_by_me` is whether the caller is one of them (US-015, AC-035,
+    AC-036), `False` and unaffected for a logged-out visitor.
     """
 
     id: str
     content: str
     created_at: datetime
     edited: bool = False
+    like_count: int = 0
+    liked_by_me: bool = False
 
 
 class PostEditRequest(ApiModel):
@@ -182,6 +186,89 @@ class HomeFeedResponse(ApiModel):
     """Body of GET /feed/home: the signed-in member's home feed, paginated 20 per page
     (US-013, AC-031) -- the posts of every member they follow, newest first (AC-029), an
     empty list when they follow nobody or those they follow have not posted (AC-030).
+    """
+
+    posts: list[PostRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class ReplyCreateRequest(ApiModel):
+    """What a signed-in member submits to POST /posts/{id}/replies (US-016).
+
+    No length or emptiness constraint here: like `PostCreateRequest`, AC-039's character
+    limit and empty-text checks are each reported with their own message and a 400, not
+    the generic 422 a Field constraint would produce, so the check runs in the route body.
+    """
+
+    text: str
+
+
+class ReplyRead(ApiModel):
+    """One reply, as it appears under a post's reply list (AC-038): shows the replying
+    member's username and the time it was created.
+    """
+
+    id: str
+    post_id: str
+    username: str
+    content: str
+    created_at: datetime
+
+
+class RepliesResponse(ApiModel):
+    """Body of GET /posts/{id}/replies: the post's replies, newest first (US-016,
+    US-010).
+    """
+
+    replies: list[ReplyRead]
+
+
+class DeleteReplyResponse(ApiModel):
+    """Body of DELETE /replies/{id}: confirms the reply was removed from the post's
+    reply list (US-017, AC-040).
+    """
+
+    deleted: bool = True
+
+
+class ReportPostRequest(ApiModel):
+    """What a signed-in member submits to POST /posts/{id}/report (US-019, AC-045).
+
+    `reason` is optional: a report with no reason is still recorded (AC-045).
+    """
+
+    reason: str | None = None
+
+
+class ReportPostResponse(ApiModel):
+    """Body of POST /posts/{id}/report: confirms the report was recorded for the post,
+    by the reporting member, with the reason they gave (US-019, AC-045). Reporting the
+    same post again returns the same confirmation without duplicating it in the
+    moderation queue (AC-046).
+    """
+
+    id: str
+    post_id: str
+    reporter_username: str
+    reason: str | None = None
+    created_at: datetime
+
+
+class ModerationReportsResponse(ApiModel):
+    """Body of GET /moderation/reports: the moderation queue -- every recorded report,
+    newest first, so AC-046's deduplication (one report per reporter/post pair) is
+    visible in the list itself (US-019, AC-045, AC-046).
+    """
+
+    reports: list[ReportPostResponse]
+
+
+class ExploreFeedResponse(ApiModel):
+    """Body of GET /feed/explore: the public explore timeline, paginated 20 per page
+    (US-014, AC-034) -- recent posts from across the service, newest first regardless of
+    who the caller follows (AC-032), open to a logged-out visitor (AC-033).
     """
 
     posts: list[PostRead]

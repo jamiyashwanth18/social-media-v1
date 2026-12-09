@@ -71,3 +71,21 @@ POST_EDIT_NOT_PERMITTED = ApiError(
 POST_DELETE_NOT_PERMITTED = ApiError(
     status.HTTP_403_FORBIDDEN, "You are not permitted to delete this post."
 )
+
+# POST /posts/{id}/replies (AC-039): the submitted reply text is empty, or longer than
+# the character limit. Checked in the route body, not as a Field constraint, so each gets
+# its own message and a 400 rather than the generic 422.
+EMPTY_REPLY_TEXT = ApiError(status.HTTP_400_BAD_REQUEST, "Enter some text for your reply.")
+REPLY_TEXT_TOO_LONG = ApiError(
+    status.HTTP_400_BAD_REQUEST, "Reply text exceeds the 300 character limit."
+)
+
+# DELETE /replies/{id} (AC-040, AC-041): no reply exists with this id, or the signed-in
+# member is not this reply's owner.
+REPLY_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No reply exists with this id.")
+REPLY_DELETE_NOT_PERMITTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "You are not permitted to delete this reply."
+)
+
+# POST /posts/{id}/report (AC-045): no post exists with this id. Reuses POST_NOT_FOUND's
+# status and message; no separate constant is needed.

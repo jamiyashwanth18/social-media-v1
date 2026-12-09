@@ -15,6 +15,19 @@ const { Plus, Check, Bell, Trash, Edit, ArrowLeft, AlertCircle, CheckCircle, Mor
   Icons;
 
 const LIMIT = 500;
+const REPLY_LIMIT = 300;
+
+// Readable clock time for a freshly posted reply's `createdAt` (AC-038).
+function formatReplyTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Just now";
+  return d.toLocaleString([], {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 const POST = {
   id: "p_4821",
@@ -127,13 +140,17 @@ export default function Screen() {
   const [deleteError, setDeleteError] = React.useState("");
   const [liked, setLiked] = React.useState(false);
   const [likes, setLikes] = React.useState(34);
+  const [likeError, setLikeError] = React.useState("");
+  const [likeBusy, setLikeBusy] = React.useState(false);
   const [replies, setReplies] = React.useState(INITIAL_REPLIES);
   const [reply, setReply] = React.useState("");
   const [replyError, setReplyError] = React.useState("");
   const [confirmReply, setConfirmReply] = React.useState(null);
+  const [replyDeleteError, setReplyDeleteError] = React.useState("");
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [reporting, setReporting] = React.useState(false);
   const [reported, setReported] = React.useState(false);
+  const [reportError, setReportError] = React.useState("");
   const [prompt, setPrompt] = React.useState("");
 
   const isAuthor = mode === "author";
@@ -191,28 +208,88 @@ export default function Screen() {
     })();
   };
 
+  const toggleLike = () => {
+    if (isVisitor) return askSignIn("like this post");
+    if (likeBusy) return;
+    setLikeBusy(true);
+    const wasLiked = liked;
+    (async () => {
+      const call = wasLiked
+        ? api.DELETE("/posts/{post_id}/like", { params: { path: { post_id: POST.id } } })
+        : api.POST("/posts/{post_id}/like", { params: { path: { post_id: POST.id } } });
+      const { data, error: apiError } = await call;
+      setLikeBusy(false);
+      if (apiError || !data) {
+        setLikeError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      setLikeError("");
+      setLiked(data.likedByMe);
+      setLikes(data.likeCount);
+    })();
+  };
+
+  const deleteReply = (replyId) => {
+    (async () => {
+      const { error: apiError } = await api.DELETE("/replies/{reply_id}", {
+        params: { path: { reply_id: replyId } },
+      });
+      if (apiError) {
+        setReplyDeleteError(apiError.detail || "Something went wrong. Try again.");
+        return;
+      }
+      setReplyDeleteError("");
+      setReplies((current) => current.filter((x) => x.id !== replyId));
+      setConfirmReply(null);
+    })();
+  };
+
   const sendReply = (e) => {
     e.preventDefault();
     const text = reply.trim();
     if (!text) return setReplyError("Write something before you post the reply.");
-    if (text.length > LIMIT)
+    if (text.length > REPLY_LIMIT)
       return setReplyError(
-        `Your reply is ${text.length - LIMIT} characters over the ${LIMIT} limit.`,
+        `Your reply is ${text.length - REPLY_LIMIT} characters over the ${REPLY_LIMIT} limit.`,
       );
-    const who = isAuthor ? POST.author : VIEWER;
-    setReplies([
-      ...replies,
-      {
-        id: "r_" + Date.now(),
-        name: who.name,
-        username: who.username,
-        when: "Just now",
-        content: text,
-        fresh: true,
-      },
-    ]);
-    setReply("");
-    setReplyError("");
+    (async () => {
+      const { data, error: apiError } = await api.POST("/posts/{post_id}/replies", {
+        params: { path: { post_id: POST.id } },
+        body: { text },
+      });
+      if (apiError || !data) {
+        setReplyError((apiError && apiError.detail) || "Something went wrong. Try again.");
+        return;
+      }
+      const who = isAuthor ? POST.author : VIEWER;
+      setReplies([
+        ...replies,
+        {
+          id: data.id,
+          name: who.name,
+          username: data.username,
+          when: formatReplyTime(data.createdAt),
+          content: data.content,
+          fresh: true,
+        },
+      ]);
+      setReply("");
+      setReplyError("");
+    })();
+  };
+
+  const submitReport = async (values) => {
+    const reason = values.detail ? `${values.reason} — ${values.detail}` : values.reason;
+    const { error: apiError } = await api.POST("/posts/{post_id}/report", {
+      params: { path: { post_id: POST.id } },
+      body: { reason: reason || undefined },
+    });
+    if (apiError) {
+      setReportError(apiError.detail || "Something went wrong. Try again.");
+      return;
+    }
+    setReportError("");
+    setReported(true);
   };
 
   const css = `
@@ -228,8 +305,8 @@ export default function Screen() {
     </span>
   );
 
-  const Counter = ({ value }) => {
-    const left = LIMIT - value.length;
+  const Counter = ({ value, limit = LIMIT }) => {
+    const left = limit - value.length;
     return (
       <span
         className="text-xs"
@@ -531,11 +608,8 @@ export default function Screen() {
               >
                 <Button
                   variant={liked ? "secondary" : "ghost"}
-                  onClick={() => {
-                    if (isVisitor) return askSignIn("like this post");
-                    setLiked(!liked);
-                    setLikes(likes + (liked ? -1 : 1));
-                  }}
+                  onClick={toggleLike}
+                  disabled={likeBusy}
                   aria-pressed={!isVisitor && liked}
                   className="gap-2"
                   style={{
@@ -564,6 +638,8 @@ export default function Screen() {
                   replies
                 </p>
               </div>
+
+              {likeError ? <Notice>{likeError}</Notice> : null}
 
               {prompt ? (
                 <div
@@ -605,13 +681,21 @@ export default function Screen() {
                     {POST.author.name} is not told who reported.
                   </p>
                   <div className="mt-4">
-                    <DataForm
-                      fields={REPORT_FIELDS}
-                      submitLabel="Send report"
-                      successMessage="Report sent. A moderator will look at it and you can keep reading in the meantime."
-                      onSubmit={() => setReported(true)}
-                    />
+                    {reported ? (
+                      <p role="status" className="text-sm" style={{ color: brand.neutralColor }}>
+                        Report sent. A moderator will look at it and you can keep reading in the
+                        meantime.
+                      </p>
+                    ) : (
+                      <DataForm
+                        fields={REPORT_FIELDS}
+                        submitLabel="Send report"
+                        successMessage=""
+                        onSubmit={submitReport}
+                      />
+                    )}
                   </div>
+                  {reportError ? <Notice>{reportError}</Notice> : null}
                   <div className="mt-3">
                     <Button
                       variant="ghost"
@@ -639,8 +723,8 @@ export default function Screen() {
                   style={panel}
                 >
                   <p className="text-sm" style={{ color: brand.neutralColor }}>
-                    You are reading as a visitor. Members can reply in plain text, up to {LIMIT}{" "}
-                    characters.
+                    You are reading as a visitor. Members can reply in plain text, up to{" "}
+                    {REPLY_LIMIT} characters.
                   </p>
                   <Button
                     onClick={() => navigate("sign-in")}
@@ -667,7 +751,7 @@ export default function Screen() {
                     }}
                   />
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <Counter value={reply} />
+                    <Counter value={reply} limit={REPLY_LIMIT} />
                     <Button
                       type="submit"
                       style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
@@ -753,10 +837,7 @@ export default function Screen() {
                                     Keep it
                                   </Button>
                                   <Button
-                                    onClick={() => {
-                                      setReplies(replies.filter((x) => x.id !== r.id));
-                                      setConfirmReply(null);
-                                    }}
+                                    onClick={() => deleteReply(r.id)}
                                     style={{
                                       backgroundColor: brand.accentColor,
                                       color: brand.backgroundColor,
@@ -766,6 +847,9 @@ export default function Screen() {
                                   </Button>
                                 </span>
                               </div>
+                            ) : null}
+                            {confirmReply === r.id && replyDeleteError ? (
+                              <Notice>{replyDeleteError}</Notice>
                             ) : null}
                           </div>
                         </div>

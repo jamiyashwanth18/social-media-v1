@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
 from app.models import Follow, Post
-from app.routers.feed import PAGE_SIZE, get_home_feed
+from app.routers.feed import PAGE_SIZE, get_explore_feed, get_home_feed
 
 
 def _make_member(db_session: Session):
@@ -160,3 +160,70 @@ def test_ac031_get_home_feed_fits_exactly_twenty_posts_on_one_page(
     assert result.total == 20
     assert len(result.posts) == 20
     assert result.page * result.page_size >= result.total
+
+
+# AC-032: explore orders posts newest-first regardless of who the caller follows.
+# Dated far in the future so these posts always rank above any pre-existing seed data.
+def test_ac032_get_explore_feed_orders_all_members_posts_newest_first_regardless_of_follows(
+    db_session: Session,
+) -> None:
+    marco = _make_member(db_session)
+    elena = _make_member(db_session)
+    priya = _make_member(db_session)
+    now = datetime(2030, 1, 1, 9, 0)
+    _post(db_session, marco.id, "Marco 1", now)
+    _post(db_session, elena.id, "Elena 1", now + timedelta(minutes=5))
+    _post(db_session, priya.id, "Priya 1", now + timedelta(minutes=10))
+    _post(db_session, marco.id, "Marco 2", now + timedelta(minutes=15))
+    _post(db_session, elena.id, "Elena 2", now + timedelta(minutes=20))
+
+    result = get_explore_feed(db_session, page=1, page_size=PAGE_SIZE)
+
+    assert [post.content for post in result.posts[:5]] == [
+        "Elena 2",
+        "Marco 2",
+        "Priya 1",
+        "Elena 1",
+        "Marco 1",
+    ]
+
+
+# AC-034: more than 20 posts available returns 20 on the first page, newest first.
+# Dated far in the future so these posts always rank above any pre-existing seed data,
+# making the first page consist only of them regardless of what else exists.
+def test_ac034_get_explore_feed_returns_first_page_of_twenty_when_more_are_available(
+    db_session: Session,
+) -> None:
+    member = _make_member(db_session)
+    base = datetime(2030, 1, 1, 8, 0)
+    for i in range(1, 26):
+        _post(db_session, member.id, f"Post {i}", base + timedelta(minutes=i - 1))
+
+    result = get_explore_feed(db_session, page=1, page_size=PAGE_SIZE)
+
+    assert result.page == 1
+    assert result.page_size == PAGE_SIZE
+    assert len(result.posts) == 20
+    assert [post.content for post in result.posts[:3]] == ["Post 25", "Post 24", "Post 23"]
+    assert result.posts[-1].content == "Post 6"
+
+
+# AC-034: the remaining posts come back on the second page, with none repeated.
+def test_ac034_get_explore_feed_returns_remaining_posts_on_second_page(
+    db_session: Session,
+) -> None:
+    member = _make_member(db_session)
+    base = datetime(2030, 1, 1, 8, 0)
+    for i in range(1, 26):
+        _post(db_session, member.id, f"Post {i}", base + timedelta(minutes=i - 1))
+
+    result = get_explore_feed(db_session, page=2, page_size=PAGE_SIZE)
+
+    assert result.page == 2
+    assert [post.content for post in result.posts[:5]] == [
+        "Post 5",
+        "Post 4",
+        "Post 3",
+        "Post 2",
+        "Post 1",
+    ]

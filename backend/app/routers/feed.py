@@ -15,7 +15,7 @@ from app.auth import current_user
 from app.database import get_db
 from app.errors import NOT_SIGNED_IN
 from app.models import Follow, Post, User
-from app.schemas import HomeFeedResponse, PostRead
+from app.schemas import ExploreFeedResponse, HomeFeedResponse, PostRead
 
 router = APIRouter(prefix="/feed", tags=["Feed"])
 
@@ -49,6 +49,30 @@ def get_home_feed(
         .limit(page_size)
     ).all()
     return HomeFeedResponse(
+        posts=[PostRead.model_validate(post) for post in posts],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.get("/explore")
+def get_explore_feed(
+    db: DbSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
+) -> ExploreFeedResponse:
+    """AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the
+    service, newest first, 20 per page, open to a logged-out visitor as well as a signed-in
+    member (no `current_user` dependency)."""
+    total = db.scalar(select(func.count()).select_from(Post)) or 0
+    posts = db.scalars(
+        select(Post)
+        .order_by(Post.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return ExploreFeedResponse(
         posts=[PostRead.model_validate(post) for post in posts],
         page=page,
         page_size=page_size,

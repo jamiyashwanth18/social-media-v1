@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -52,6 +52,18 @@ class Post(Base):
     edited: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)
 
 
+class Reply(Base):
+    """One member's reply to a post (US-016): plain text, shown under that post."""
+
+    __tablename__ = "replies"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    content: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
 class Follow(Base):
     """One member following another (US-005): `follower_id` follows `followed_id`.
     Counted fresh on every profile request (AC-013, AC-014), so a follow or unfollow
@@ -64,3 +76,37 @@ class Follow(Base):
     follower_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     followed_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+
+class Like(Base):
+    """One member's like of a post (US-015): `user_id` has liked `post_id`. Unique per
+    pair, so liking the same post twice only ever records one row (AC-037); the post's
+    like count and whether the caller is among its likers are both counted fresh from
+    this table (AC-035, AC-036).
+    """
+
+    __tablename__ = "likes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_likes_user_post"),)
+
+
+class Report(Base):
+    """One member's report of a post (US-019): `user_id` has reported `post_id`, with an
+    optional `reason`. Unique per pair, so reporting the same post twice only ever
+    records one row in the moderation queue (AC-046).
+    """
+
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    post_id: Mapped[str] = mapped_column(String(36), ForeignKey("posts.id"), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="uq_reports_user_post"),)

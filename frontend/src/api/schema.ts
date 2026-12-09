@@ -249,6 +249,96 @@ export interface paths {
         patch: operations["edit_post_posts__post_id__patch"];
         trace?: never;
     };
+    "/posts/{post_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Replies
+         * @description AC-038, US-010: `post_id`'s replies, newest first, public to anyone.
+         */
+        get: operations["list_replies_posts__post_id__replies_get"];
+        put?: never;
+        /**
+         * Create Reply
+         * @description AC-038, AC-039: replies to `post_id` as `current`, who must be signed in.
+         */
+        post: operations["create_reply_posts__post_id__replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{post_id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Like Post
+         * @description AC-035, AC-037: records `current`'s like of `post_id`, idempotent per member --
+         *     liking the same post twice only counts once.
+         */
+        post: operations["like_post_posts__post_id__like_post"];
+        /**
+         * Unlike Post
+         * @description AC-036: removes `current`'s like from `post_id`, if one exists.
+         */
+        delete: operations["unlike_post_posts__post_id__like_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{post_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Post
+         * @description AC-045, AC-046: records `current`'s report of `post_id`, deduplicated per
+         *     reporter, and adds it to the moderation queue.
+         */
+        post: operations["report_post_posts__post_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/replies/{reply_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Reply
+         * @description AC-040, AC-041, NFR-006: owner-only delete of `reply_id`.
+         */
+        delete: operations["delete_reply_replies__reply_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/feed/home": {
         parameters: {
             query?: never;
@@ -263,6 +353,48 @@ export interface paths {
          *     empty feed is reported rather than raised.
          */
         get: operations["get_home_feed_feed_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feed/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Explore Feed
+         * @description AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the
+         *     service, newest first, 20 per page, open to a logged-out visitor as well as a signed-in
+         *     member (no `current_user` dependency).
+         */
+        get: operations["get_explore_feed_feed_explore_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description AC-045, AC-046: every recorded report, newest first, one per reporter/post pair.
+         */
+        get: operations["list_reports_moderation_reports_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -321,6 +453,18 @@ export interface components {
             deleted: boolean;
         };
         /**
+         * DeleteReplyResponse
+         * @description Body of DELETE /replies/{id}: confirms the reply was removed from the post's
+         *     reply list (US-017, AC-040).
+         */
+        DeleteReplyResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
          * EditProfileRequest
          * @description What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
          *
@@ -332,6 +476,22 @@ export interface components {
             displayName: string;
             /** Bio */
             bio: string;
+        };
+        /**
+         * ExploreFeedResponse
+         * @description Body of GET /feed/explore: the public explore timeline, paginated 20 per page
+         *     (US-014, AC-034) -- recent posts from across the service, newest first regardless of
+         *     who the caller follows (AC-032), open to a logged-out visitor (AC-033).
+         */
+        ExploreFeedResponse: {
+            /** Posts */
+            posts: components["schemas"]["PostRead"][];
+            /** Page */
+            page: number;
+            /** Pagesize */
+            pageSize: number;
+            /** Total */
+            total: number;
         };
         /**
          * FollowResponse
@@ -409,6 +569,16 @@ export interface components {
             role: string;
         };
         /**
+         * ModerationReportsResponse
+         * @description Body of GET /moderation/reports: the moderation queue -- every recorded report,
+         *     newest first, so AC-046's deduplication (one report per reporter/post pair) is
+         *     visible in the list itself (US-019, AC-045, AC-046).
+         */
+        ModerationReportsResponse: {
+            /** Reports */
+            reports: components["schemas"]["ReportPostResponse"][];
+        };
+        /**
          * PostCreateRequest
          * @description What a signed-in member submits to POST /posts (US-007).
          *
@@ -437,7 +607,9 @@ export interface components {
          * PostRead
          * @description One post, as it appears in a member's public post list (AC-011), right after it
          *     is published (AC-017), or after its owner edits it (AC-020, US-008): `edited` is
-         *     `True` once the owner has changed its text.
+         *     `True` once the owner has changed its text. `like_count` is how many members have
+         *     liked it and `liked_by_me` is whether the caller is one of them (US-015, AC-035,
+         *     AC-036), `False` and unaffected for a logged-out visitor.
          */
         PostRead: {
             /** Id */
@@ -454,6 +626,16 @@ export interface components {
              * @default false
              */
             edited: boolean;
+            /**
+             * Likecount
+             * @default 0
+             */
+            likeCount: number;
+            /**
+             * Likedbyme
+             * @default false
+             */
+            likedByMe: boolean;
         };
         /**
          * ProfilePostsResponse
@@ -514,6 +696,79 @@ export interface components {
             /** Token */
             token: string;
             user: components["schemas"]["MemberRead"];
+        };
+        /**
+         * RepliesResponse
+         * @description Body of GET /posts/{id}/replies: the post's replies, newest first (US-016,
+         *     US-010).
+         */
+        RepliesResponse: {
+            /** Replies */
+            replies: components["schemas"]["ReplyRead"][];
+        };
+        /**
+         * ReplyCreateRequest
+         * @description What a signed-in member submits to POST /posts/{id}/replies (US-016).
+         *
+         *     No length or emptiness constraint here: like `PostCreateRequest`, AC-039's character
+         *     limit and empty-text checks are each reported with their own message and a 400, not
+         *     the generic 422 a Field constraint would produce, so the check runs in the route body.
+         */
+        ReplyCreateRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * ReplyRead
+         * @description One reply, as it appears under a post's reply list (AC-038): shows the replying
+         *     member's username and the time it was created.
+         */
+        ReplyRead: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Username */
+            username: string;
+            /** Content */
+            content: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * ReportPostRequest
+         * @description What a signed-in member submits to POST /posts/{id}/report (US-019, AC-045).
+         *
+         *     `reason` is optional: a report with no reason is still recorded (AC-045).
+         */
+        ReportPostRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * ReportPostResponse
+         * @description Body of POST /posts/{id}/report: confirms the report was recorded for the post,
+         *     by the reporting member, with the reason they gave (US-019, AC-045). Reporting the
+         *     same post again returns the same confirmation without duplicating it in the
+         *     moderation queue (AC-046).
+         */
+        ReportPostResponse: {
+            /** Id */
+            id: string;
+            /** Postid */
+            postId: string;
+            /** Reporterusername */
+            reporterUsername: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1101,6 +1356,291 @@ export interface operations {
             };
         };
     };
+    list_replies_posts__post_id__replies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepliesResponse"];
+                };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reply_posts__post_id__replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyRead"];
+                };
+            };
+            /** @description Enter some text for your reply. / Reply text exceeds the 300 character limit. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    like_post_posts__post_id__like_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlike_post_posts__post_id__like_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_post_posts__post_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_reply_replies__reply_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reply_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteReplyResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You are not permitted to delete this reply. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No reply exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_home_feed_feed_home_get: {
         parameters: {
             query?: {
@@ -1137,6 +1677,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_explore_feed_feed_explore_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreFeedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_moderation_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationReportsResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

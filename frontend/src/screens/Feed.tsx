@@ -16,85 +16,8 @@ const { X, Bell, Home, AlertCircle, CheckCircle } = Icons;
 // Serves US-007, US-013, US-014, US-010 only.
 
 const CHAR_LIMIT = 500;
-const PAGE = 5;
 const HOME_PAGE_SIZE = 20;
 const ME = { name: "Yashwanth Jami", handle: "yashj" };
-
-const EXPLORE_POSTS = [
-  {
-    id: "x-5512",
-    name: "Soren Vestergaard",
-    handle: "sorenv",
-    time: "3m",
-    likes: 2,
-    replies: 0,
-    body: "Shipped it at 23:50 so it still counts as Monday.",
-  },
-  {
-    id: "x-5509",
-    name: "Nadia Boulaich",
-    handle: "nadiab",
-    time: "18m",
-    likes: 31,
-    replies: 5,
-    body: "Every map of this city is wrong about the stairs.",
-  },
-  {
-    id: "x-5501",
-    name: "Marcus Oyelaran",
-    handle: "moyelaran",
-    time: "1h",
-    likes: 164,
-    replies: 28,
-    body: "People say they want honest feedback. Most of the time what they want is accurate praise.",
-  },
-  {
-    id: "x-5494",
-    name: "Keiko Tanaka",
-    handle: "keikot",
-    time: "2h",
-    likes: 72,
-    replies: 4,
-    body: "Three weeks of rain, then a morning so clear the mountains looked rendered.",
-  },
-  {
-    id: "x-5488",
-    name: "Ruth Albrecht",
-    handle: "ralbrecht",
-    time: "4h",
-    likes: 18,
-    replies: 6,
-    edited: true,
-    body: "I keep a list of sentences I wish I had written. It is up to 212.",
-  },
-  {
-    id: "x-5477",
-    name: "Dmitri Sokolov",
-    handle: "dsokolov",
-    time: "6h",
-    likes: 9,
-    replies: 1,
-    body: "Repaired the bike light instead of buying one. Ninety minutes to save eleven euros. Worth it, apparently.",
-  },
-  {
-    id: "x-5465",
-    name: "Fatima El Amrani",
-    handle: "fzelamrani",
-    time: "21:40",
-    likes: 210,
-    replies: 33,
-    body: "The quietest hour in a hospital is four in the morning and almost nobody writes about it.",
-  },
-  {
-    id: "x-5460",
-    name: "Liam Brennan",
-    handle: "liambrennan",
-    time: "18:30",
-    likes: 47,
-    replies: 12,
-    body: "Started learning cello at 41. My neighbours have been remarkably generous about it.",
-  },
-];
 
 // Readable clock time for a freshly published post's `createdAt` (AC-017).
 function formatTime(iso) {
@@ -114,76 +37,6 @@ function alpha(hex, a) {
       : h;
   const n = parseInt(full, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
-}
-
-function PostRow({ post, t, isNew, onOpen, onReply }) {
-  return (
-    <li
-      className={"grid gap-x-6 sm:grid-cols-[86px_1fr] border-t " + (isNew ? "vlv-enter" : "")}
-      style={{ borderColor: t.hair }}
-    >
-      <p
-        className="pt-6 text-xs uppercase tracking-[0.16em] sm:text-right"
-        style={{ color: t.accent, fontVariantNumeric: "tabular-nums" }}
-      >
-        {post.time}
-      </p>
-      <article className="py-6 sm:border-l sm:pl-6" style={{ borderColor: t.hair }}>
-        <div className="flex items-center gap-3">
-          <Avatar name={post.name} className="h-8 w-8 shrink-0" />
-          <div className="min-w-0">
-            <h3
-              className="truncate text-base"
-              style={{ fontFamily: brand.fontHeading, color: t.text }}
-            >
-              {post.name}
-            </h3>
-            <p className="truncate text-sm" style={{ color: t.muted }}>
-              @{post.handle}
-            </p>
-          </div>
-          {post.edited ? (
-            <span className="ml-auto text-xs" style={{ color: t.muted }}>
-              Edited
-            </span>
-          ) : null}
-        </div>
-
-        <p className="mt-4 max-w-[62ch] text-[16px] leading-relaxed" style={{ color: t.text }}>
-          {post.body}
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="text-sm" style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}>
-            {post.likes} likes
-          </span>
-          <span className="text-sm" style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}>
-            {post.replies} replies
-          </span>
-          <span className="ml-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onReply(post)}
-              className="min-h-11 rounded-[6px] px-3 text-sm transition-colors"
-              style={{ color: t.muted }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = t.text)}
-              onMouseLeave={(e) => (e.currentTarget.style.color = t.muted)}
-            >
-              Reply
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpen(post)}
-              className="min-h-11 rounded-[6px] px-3 text-sm transition-colors"
-              style={{ color: t.accent }}
-            >
-              Read thread
-            </button>
-          </span>
-        </div>
-      </article>
-    </li>
-  );
 }
 
 // AC-029: one home-feed post, newest first -- the API returns content, a timestamp and
@@ -241,7 +94,6 @@ export default function Screen() {
   };
 
   const [tab, setTab] = React.useState("home");
-  const [state, setState] = React.useState("ready");
   const [member, setMember] = React.useState(true);
   const [draft, setDraft] = React.useState("");
   const [error, setError] = React.useState("");
@@ -249,10 +101,8 @@ export default function Screen() {
   const [newId, setNewId] = React.useState(null);
   const [posted, setPosted] = React.useState(false);
   const [posting, setPosting] = React.useState(false);
-  const [shown, setShown] = React.useState({ explore: PAGE });
   const [prompt, setPrompt] = React.useState(null);
   const area = React.useRef(null);
-  const timer = React.useRef(null);
 
   // AC-029, AC-030, AC-031: the home feed itself, loaded from GET /feed/home --
   // the posts of the members `current` follows, newest first, 20 per page.
@@ -261,6 +111,15 @@ export default function Screen() {
   const [homePage, setHomePage] = React.useState(1);
   const [homeTotal, setHomeTotal] = React.useState(0);
   const [homeLoadingMore, setHomeLoadingMore] = React.useState(false);
+
+  // AC-032, AC-033, AC-034: the public explore timeline, loaded from GET /feed/explore --
+  // recent posts from across the service, newest first, 20 per page, reachable without
+  // signing in since the request carries no auth requirement.
+  const [exploreStatus, setExploreStatus] = React.useState("loading");
+  const [explorePosts, setExplorePosts] = React.useState([]);
+  const [explorePage, setExplorePage] = React.useState(1);
+  const [exploreTotal, setExploreTotal] = React.useState(0);
+  const [exploreLoadingMore, setExploreLoadingMore] = React.useState(false);
 
   async function loadHomeFeed(page) {
     if (page === 1) setHomeStatus("loading");
@@ -280,19 +139,42 @@ export default function Screen() {
     setHomeStatus("ready");
   }
 
+  async function loadExploreFeed(page) {
+    if (page === 1) setExploreStatus("loading");
+    else setExploreLoadingMore(true);
+    const { data, error: apiError } = await api.GET("/feed/explore", {
+      params: { query: { page, page_size: HOME_PAGE_SIZE } },
+    });
+    if (apiError || !data) {
+      if (page === 1) setExploreStatus("error");
+      setExploreLoadingMore(false);
+      return;
+    }
+    setExplorePosts((prev) => (page === 1 ? data.posts : prev.concat(data.posts)));
+    setExplorePage(data.page);
+    setExploreTotal(data.total);
+    setExploreLoadingMore(false);
+    setExploreStatus("ready");
+  }
+
   React.useEffect(() => {
     loadHomeFeed(1);
+    loadExploreFeed(1);
   }, []);
-
-  React.useEffect(() => () => clearTimeout(timer.current), []);
 
   const left = CHAR_LIMIT - draft.length;
   const over = left < 0;
   const pct = Math.min(draft.length / CHAR_LIMIT, 1);
-  const all = mine.concat(EXPLORE_POSTS);
-  const visible = all.slice(0, shown.explore);
   const homeAll = mine.concat(
     homePosts.map((p) => ({
+      id: p.id,
+      time: formatTime(p.createdAt),
+      body: p.content,
+      edited: p.edited,
+    })),
+  );
+  const exploreAll = mine.concat(
+    explorePosts.map((p) => ({
       id: p.id,
       time: formatTime(p.createdAt),
       body: p.content,
@@ -348,7 +230,6 @@ export default function Screen() {
       setError("");
       setPosted(true);
       setTab("home");
-      setState("ready");
     })();
   }
 
@@ -357,8 +238,7 @@ export default function Screen() {
       loadHomeFeed(1);
       return;
     }
-    setState("loading");
-    timer.current = setTimeout(() => setState("ready"), 700);
+    loadExploreFeed(1);
   }
 
   function onReply(post) {
@@ -720,27 +600,16 @@ export default function Screen() {
                 </div>
               </>
             )
-          ) : state === "loading" ? (
+          ) : exploreStatus === "loading" ? (
             <div aria-busy="true" className="space-y-px">
-              <p className="sr-only">Loading the timeline.</p>
+              <p className="sr-only">Loading the explore timeline.</p>
               {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="grid gap-x-6 border-t py-6 sm:grid-cols-[86px_1fr]"
-                  style={{ borderColor: t.hair }}
-                >
+                <div key={i} className="border-t py-6" style={{ borderColor: t.hair }}>
                   <div
-                    className="h-3 w-10 animate-pulse rounded-[6px] sm:ml-auto"
+                    className="h-3 w-10 animate-pulse rounded-[6px]"
                     style={{ backgroundColor: t.raised }}
                   />
-                  <div
-                    className="mt-3 space-y-3 sm:mt-0 sm:border-l sm:pl-6"
-                    style={{ borderColor: t.hair }}
-                  >
-                    <div
-                      className="h-8 w-44 animate-pulse rounded-[6px]"
-                      style={{ backgroundColor: t.raised }}
-                    />
+                  <div className="mt-3 space-y-3">
                     <div
                       className="h-4 w-full animate-pulse rounded-[6px]"
                       style={{ backgroundColor: t.surface }}
@@ -753,7 +622,7 @@ export default function Screen() {
                 </div>
               ))}
             </div>
-          ) : state === "error" ? (
+          ) : exploreStatus === "error" ? (
             <div
               className="rounded-[6px] border p-6"
               style={{ borderColor: t.hair, backgroundColor: t.surface }}
@@ -762,7 +631,7 @@ export default function Screen() {
                 className="flex items-center gap-2 text-lg"
                 style={{ fontFamily: brand.fontHeading }}
               >
-                <AlertCircle size={16} aria-hidden="true" style={{ color: t.accent }} /> The
+                <AlertCircle size={16} aria-hidden="true" style={{ color: t.accent }} /> The explore
                 timeline did not load
               </h3>
               <p className="mt-2 max-w-[60ch] text-sm leading-relaxed" style={{ color: t.muted }}>
@@ -770,7 +639,7 @@ export default function Screen() {
               </p>
               <Button
                 className="mt-5 min-h-11"
-                onClick={refresh}
+                onClick={() => loadExploreFeed(1)}
                 style={{
                   backgroundColor: t.accent,
                   color: brand.backgroundColor,
@@ -780,32 +649,16 @@ export default function Screen() {
                 Try again
               </Button>
             </div>
-          ) : state === "empty" ? (
+          ) : exploreAll.length === 0 ? (
             <Empty
               title="Nothing has been posted yet"
-              description="When members start sharing thoughts, the newest ones land here within seconds."
-              action={
-                <Button
-                  className="min-h-11"
-                  onClick={() => {
-                    setState("ready");
-                    if (area.current) area.current.focus();
-                  }}
-                  style={{
-                    backgroundColor: t.accent,
-                    color: brand.backgroundColor,
-                    borderRadius: brand.radius,
-                  }}
-                >
-                  Write the first thought
-                </Button>
-              }
+              description="When members start sharing thoughts, the newest ones land here within seconds, regardless of who you follow."
             />
           ) : (
             <>
               <ol className="list-none">
-                {visible.map((p) => (
-                  <PostRow
+                {exploreAll.map((p) => (
+                  <HomeRow
                     key={p.id}
                     post={p}
                     t={t}
@@ -816,28 +669,27 @@ export default function Screen() {
                 ))}
               </ol>
               <div className="border-t pt-6" style={{ borderColor: t.hair }}>
-                {shown.explore < all.length ? (
+                {explorePosts.length < exploreTotal ? (
                   <div className="flex flex-wrap items-center gap-4">
                     <Button
                       variant="secondary"
                       className="min-h-11 border bg-transparent px-5"
                       style={{ borderColor: t.hair, color: t.text }}
-                      onClick={() =>
-                        setShown(Object.assign({}, shown, { explore: shown.explore + PAGE }))
-                      }
+                      disabled={exploreLoadingMore}
+                      onClick={() => loadExploreFeed(explorePage + 1)}
                     >
-                      Load older thoughts
+                      {exploreLoadingMore ? "Loading…" : "Load older thoughts"}
                     </Button>
                     <p
                       className="text-sm"
                       style={{ color: t.muted, fontVariantNumeric: "tabular-nums" }}
                     >
-                      Showing {visible.length} of {all.length}
+                      Showing {explorePosts.length} of {exploreTotal}
                     </p>
                   </div>
                 ) : (
                   <p className="text-sm" style={{ color: t.muted }}>
-                    That is everything from the last three days.
+                    That is everything across the service.
                   </p>
                 )}
               </div>
@@ -850,26 +702,6 @@ export default function Screen() {
           style={{ borderColor: t.hair, color: t.muted }}
         >
           <span className="uppercase tracking-[0.16em]">Preview</span>
-          <span className="flex items-center gap-1">
-            {["ready", "loading", "empty", "error"].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => {
-                  clearTimeout(timer.current);
-                  setState(s);
-                }}
-                aria-pressed={state === s}
-                className="min-h-11 rounded-[6px] px-3"
-                style={{
-                  color: state === s ? t.accent : t.muted,
-                  backgroundColor: state === s ? t.surface : "transparent",
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </span>
           <span className="flex items-center gap-1">
             {[
               { k: true, l: "Member" },

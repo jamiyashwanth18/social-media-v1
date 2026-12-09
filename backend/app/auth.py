@@ -192,6 +192,22 @@ def current_user(
     return user
 
 
+def current_user_optional(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[Session, Depends(get_db)],
+) -> User | None:
+    """Like `current_user`, but `None` instead of raising when there is no valid
+    session: for a route public to both a signed-in member and a visitor that still
+    needs to know who, if anyone, is asking (US-015, AC-035, AC-036: `likedByMe`).
+    """
+    if credentials is None:
+        return None
+    try:
+        return current_user(credentials, session)
+    except HTTPException:
+        return None
+
+
 @router.post(
     "/login",
     responses={INVALID_CREDENTIALS.status_code: {"description": INVALID_CREDENTIALS.detail}},
