@@ -188,3 +188,15 @@ class HomeFeedResponse(ApiModel):
     page: int
     page_size: int
     total: int
+
+
+class ExploreFeedResponse(ApiModel):
+    """Body of GET /feed/explore: the public explore timeline, paginated 20 per page
+    (US-014, AC-034) -- recent posts from across the service, newest first regardless of
+    who the caller follows (AC-032), open to a logged-out visitor (AC-033).
+    """
+
+    posts: list[PostRead]
+    page: int
+    page_size: int
+    total: int

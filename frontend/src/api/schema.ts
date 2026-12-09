@@ -271,6 +271,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feed/explore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Explore Feed
+         * @description AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the
+         *     service, newest first, 20 per page, open to a logged-out visitor as well as a signed-in
+         *     member (no `current_user` dependency).
+         */
+        get: operations["get_explore_feed_feed_explore_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -332,6 +354,22 @@ export interface components {
             displayName: string;
             /** Bio */
             bio: string;
+        };
+        /**
+         * ExploreFeedResponse
+         * @description Body of GET /feed/explore: the public explore timeline, paginated 20 per page
+         *     (US-014, AC-034) -- recent posts from across the service, newest first regardless of
+         *     who the caller follows (AC-032), open to a logged-out visitor (AC-033).
+         */
+        ExploreFeedResponse: {
+            /** Posts */
+            posts: components["schemas"]["PostRead"][];
+            /** Page */
+            page: number;
+            /** Pagesize */
+            pageSize: number;
+            /** Total */
+            total: number;
         };
         /**
          * FollowResponse
@@ -1128,6 +1166,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_explore_feed_feed_explore_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreFeedResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

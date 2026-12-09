@@ -750,6 +750,63 @@
         }
       }
     },
+    "/feed/explore": {
+      "get": {
+        "tags": [
+          "Feed"
+        ],
+        "summary": "Get Explore Feed",
+        "description": "AC-032, AC-033, AC-034: the public explore timeline -- recent posts from across the\nservice, newest first, 20 per page, open to a logged-out visitor as well as a signed-in\nmember (no `current_user` dependency).",
+        "operationId": "get_explore_feed_feed_explore_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreFeedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -822,6 +879,38 @@
         ],
         "title": "EditProfileRequest",
         "description": "What a signed-in member submits to PATCH /account/profile (US-006, AC-015).\n\n`bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the\n`bio` field, before the route body runs (AC-016)."
+      },
+      "ExploreFeedResponse": {
+        "properties": {
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostRead"
+            },
+            "type": "array",
+            "title": "Posts"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "ExploreFeedResponse",
+        "description": "Body of GET /feed/explore: the public explore timeline, paginated 20 per page\n(US-014, AC-034) -- recent posts from across the service, newest first regardless of\nwho the caller follows (AC-032), open to a logged-out visitor (AC-033)."
       },
       "FollowResponse": {
         "properties": {
