@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import Profile from "./Profile";
 
 vi.mock("@/api/client", () => ({
-  api: { GET: vi.fn(), POST: vi.fn() },
+  api: { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn() },
 }));
 
 function renderScreen() {
@@ -165,6 +165,88 @@ describe("Profile follower and following counts", () => {
     await screen.findByText("Followers");
     expect(countFor("Followers")).toBe("4");
     expect(countFor("Following")).toBe("1");
+  });
+});
+
+describe("Profile edit form", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+    mockPublicProfile();
+    window.localStorage.setItem("session_token", crypto.randomUUID());
+  });
+
+  it("[AC-015] saves the display name and bio and shows them on the public profile", async () => {
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { ...PROFILE, displayName: "Noor J.", bio: "Updated bio." },
+      error: undefined,
+      response: new Response(),
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Display name"), {
+      target: { value: "Noor J." },
+    });
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "Updated bio." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(api.PATCH).toHaveBeenCalledWith("/account/profile", {
+      body: { displayName: "Noor J.", bio: "Updated bio." },
+    });
+    expect(await screen.findByText("Noor J.")).toBeInTheDocument();
+    expect(screen.getByText("Updated bio.")).toBeInTheDocument();
+  });
+
+  it("[AC-016] rejects a bio longer than the allowed length before it is sent", async () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "A".repeat(170) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Your bio is 170 characters. Trim it to 160 or fewer."),
+    ).toBeInTheDocument();
+    expect(api.PATCH).not.toHaveBeenCalled();
+  });
+
+  it("[AC-016] tells the member the bio is too long when the server rejects it", async () => {
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: {
+        detail: [
+          {
+            loc: ["body", "bio"],
+            msg: "String should have at most 280 characters",
+            type: "string_too_long",
+          },
+        ],
+      },
+      response: new Response(),
+    });
+
+    renderScreen();
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    fireEvent.click(screen.getByRole("button", { name: /edit profile/i }));
+
+    fireEvent.change(screen.getByLabelText("Short bio"), {
+      target: { value: "A long enough bio that still passes the client-side check." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(api.PATCH).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Your bio is too long. Shorten it and save again."),
+    ).toBeInTheDocument();
   });
 });
 

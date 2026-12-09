@@ -9,11 +9,13 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, _now, ensure_user, find_user_by_username
 from app.models import Follow, Post
-from app.routers.users import get_profile, get_profile_posts
+from app.routers.users import edit_profile, get_profile, get_profile_posts
+from app.schemas import EditProfileRequest
 
 
 def _make_member(db_session: Session) -> str:
@@ -196,3 +198,28 @@ def test_ac011_get_profile_posts_raises_user_not_found_for_an_unknown_username(
         get_profile_posts(f"nobody-{uuid4().hex[:12]}", db_session, page=1, page_size=20)
 
     assert excinfo.value.status_code == 404
+
+
+# AC-015: updating the display name and bio is reflected on the profile.
+def test_ac015_edit_profile_updates_display_name_and_bio(db_session: Session) -> None:
+    username = _make_member(db_session)
+    user = find_user_by_username(db_session, username)
+    assert user is not None
+    body = EditProfileRequest(
+        display_name="Diana Prince", bio="Writer and traveller based in Austin"
+    )
+
+    result = edit_profile(body, db_session, user)
+
+    assert result.display_name == "Diana Prince"
+    assert result.bio == "Writer and traveller based in Austin"
+    reloaded = find_user_by_username(db_session, username)
+    assert reloaded is not None
+    assert reloaded.display_name == "Diana Prince"
+    assert reloaded.bio == "Writer and traveller based in Austin"
+
+
+# AC-016: a bio longer than the allowed length is rejected before the route body runs.
+def test_ac016_edit_profile_request_rejects_a_bio_over_the_allowed_length() -> None:
+    with pytest.raises(ValidationError):
+        EditProfileRequest(display_name="Diana Prince", bio="a" * 501)

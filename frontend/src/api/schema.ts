@@ -152,6 +152,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Profile
+         * @description AC-015: updates `current`'s display name and bio. AC-016's bio-length check
+         *     already ran, in `EditProfileRequest` (schemas.py), before this body runs.
+         */
+        patch: operations["edit_profile_account_profile_patch"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -176,6 +197,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * EditProfileRequest
+         * @description What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
+         *
+         *     `bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the
+         *     `bio` field, before the route body runs (AC-016).
+         */
+        EditProfileRequest: {
+            /** Displayname */
+            displayName: string;
+            /** Bio */
+            bio: string;
+        };
         /**
          * FollowResponse
          * @description Body of POST and DELETE /users/{id}/follow: confirms the follow relationship's
@@ -599,6 +633,46 @@ export interface operations {
             };
             /** @description No profile exists for this username. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_profile_account_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

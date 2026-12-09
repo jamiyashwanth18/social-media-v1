@@ -16,11 +16,18 @@ from sqlalchemy.orm import Session
 
 from app.auth import _now, current_user, find_user_by_username
 from app.database import get_db
-from app.errors import USER_NOT_FOUND
+from app.errors import NOT_SIGNED_IN, USER_NOT_FOUND
 from app.models import Follow, Post, User
-from app.schemas import FollowResponse, PostRead, ProfilePostsResponse, ProfileResponse
+from app.schemas import (
+    EditProfileRequest,
+    FollowResponse,
+    PostRead,
+    ProfilePostsResponse,
+    ProfileResponse,
+)
 
 router = APIRouter(prefix="/users", tags=["Users"])
+account_router = APIRouter(prefix="/account", tags=["Users"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 Username = Annotated[str, Path(min_length=1, max_length=50)]
@@ -133,4 +140,36 @@ def get_profile_posts(
         page=page,
         page_size=page_size,
         total=total,
+    )
+
+
+@account_router.patch(
+    "/profile",
+    responses={NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail}},
+)
+def edit_profile(
+    body: EditProfileRequest,
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> ProfileResponse:
+    """AC-015: updates `current`'s display name and bio. AC-016's bio-length check
+    already ran, in `EditProfileRequest` (schemas.py), before this body runs."""
+    current.display_name = body.display_name
+    current.bio = body.bio
+    db.commit()
+    db.refresh(current)
+    followers_count = (
+        db.scalar(select(func.count()).select_from(Follow).where(Follow.followed_id == current.id))
+        or 0
+    )
+    following_count = (
+        db.scalar(select(func.count()).select_from(Follow).where(Follow.follower_id == current.id))
+        or 0
+    )
+    return ProfileResponse(
+        username=current.username,
+        display_name=current.display_name,
+        bio=current.bio,
+        followers_count=followers_count,
+        following_count=following_count,
     )

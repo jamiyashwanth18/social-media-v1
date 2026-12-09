@@ -84,6 +84,17 @@ class LogoutResponse(ApiModel):
     revoked: bool = True
 
 
+class EditProfileRequest(ApiModel):
+    """What a signed-in member submits to PATCH /account/profile (US-006, AC-015).
+
+    `bio`'s `max_length` rejects a bio over the allowed length with a 422 naming the
+    `bio` field, before the route body runs (AC-016).
+    """
+
+    display_name: str = Field(min_length=1, max_length=100)
+    bio: str = Field(min_length=1, max_length=280)
+
+
 class ProfileResponse(ApiModel):
     """Body of GET /users/{username}: the public profile (US-004, US-005), visible to a
     signed-in member and a logged-out visitor alike (AC-011, AC-012).

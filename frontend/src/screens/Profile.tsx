@@ -187,7 +187,10 @@ export default function Screen() {
     setEditing(true);
   }
 
-  function saveProfile(e) {
+  // AC-015: saves the display name and bio through PATCH /account/profile. AC-016: a
+  // bio over the allowed length is rejected and the member is told it is too long,
+  // whether that is caught here or by the server.
+  async function saveProfile(e) {
     e.preventDefault();
     const next = {};
     if (!form.display_name.trim())
@@ -197,7 +200,15 @@ export default function Screen() {
         "Your bio is " + form.bio.length + " characters. Trim it to " + BIO_MAX + " or fewer.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    setProfile({ display_name: form.display_name.trim(), bio: form.bio.trim() });
+    setSaved(false);
+    const { data, error } = await api.PATCH("/account/profile", {
+      body: { displayName: form.display_name.trim(), bio: form.bio.trim() },
+    });
+    if (error || !data) {
+      setErrors({ bio: "Your bio is too long. Shorten it and save again." });
+      return;
+    }
+    setProfile({ display_name: data.displayName, bio: data.bio });
     setEditing(false);
     setSaved(true);
   }
