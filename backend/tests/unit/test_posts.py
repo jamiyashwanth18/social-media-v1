@@ -8,7 +8,14 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
-from app.routers.posts import MAX_POST_LENGTH, create_post, edit_post, validate_post_text
+from app.routers.posts import (
+    MAX_POST_LENGTH,
+    create_post,
+    delete_post,
+    edit_post,
+    get_post,
+    validate_post_text,
+)
 from app.schemas import PostCreateRequest, PostEditRequest
 
 
@@ -122,3 +129,40 @@ def test_ac021_edit_post_raises_post_not_found_for_an_unknown_id(db_session: Ses
         edit_post(str(uuid4()), PostEditRequest(text="Some text"), db_session, user)
 
     assert excinfo.value.status_code == 404
+
+
+# AC-022: the owner deletes their own post; it is gone from GET /posts/{id}.
+def test_ac022_delete_post_removes_the_post(db_session: Session) -> None:
+    user = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Soon gone."), db_session, user)
+
+    result = delete_post(post.id, db_session, user)
+
+    assert result.deleted is True
+    with pytest.raises(HTTPException) as excinfo:
+        get_post(post.id, db_session)
+    assert excinfo.value.status_code == 404
+
+
+# AC-022: deleting a post that does not exist is reported as not found.
+def test_ac022_delete_post_raises_post_not_found_for_an_unknown_id(db_session: Session) -> None:
+    user = _make_member(db_session)
+
+    with pytest.raises(HTTPException) as excinfo:
+        delete_post(str(uuid4()), db_session, user)
+
+    assert excinfo.value.status_code == 404
+
+
+# AC-023, NFR-006: a member who does not own the post is not permitted to delete it,
+# and the post remains afterwards.
+def test_ac023_delete_post_rejects_a_non_owner(db_session: Session) -> None:
+    owner = _make_member(db_session)
+    other = _make_member(db_session)
+    post = create_post(PostCreateRequest(text="Mine, not yours."), db_session, owner)
+
+    with pytest.raises(HTTPException) as excinfo:
+        delete_post(post.id, db_session, other)
+
+    assert excinfo.value.status_code == 403
+    assert get_post(post.id, db_session).id == post.id

@@ -235,7 +235,11 @@ export interface paths {
         get: operations["get_post_posts__post_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Post
+         * @description AC-022, AC-023, NFR-006: owner-only delete, removed from every feed.
+         */
+        delete: operations["delete_post_posts__post_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -296,6 +300,19 @@ export interface components {
          *     anonymised and every active session was ended (AC-008, AC-009, NFR-004, NFR-007).
          */
         DeleteAccountResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
+         * DeletePostResponse
+         * @description Body of DELETE /posts/{id}: confirms the post was removed from its own endpoint,
+         *     the owner's post list, every follower's home feed and the explore timeline (US-009,
+         *     AC-022).
+         */
+        DeletePostResponse: {
             /**
              * Deleted
              * @default true
@@ -949,6 +966,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PostRead"];
                 };
+            };
+            /** @description No post exists with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_posts__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePostResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description You are not permitted to delete this post. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No post exists with this id. */
             404: {

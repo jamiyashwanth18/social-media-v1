@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import PostDetail from "./PostDetail";
 
 vi.mock("@/api/client", () => ({
-  api: { PATCH: vi.fn() },
+  api: { PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 
 function renderScreen() {
@@ -24,6 +24,7 @@ function openAsAuthor() {
 describe("PostDetail edit controls", () => {
   beforeEach(() => {
     vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
   });
 
   it("[AC-020] saves the edited text and shows the updated text and edited indicator", async () => {
@@ -90,5 +91,59 @@ describe("PostDetail edit controls", () => {
 
     expect(screen.queryByRole("button", { name: "Edit this post" })).not.toBeInTheDocument();
     expect(api.PATCH).not.toHaveBeenCalled();
+  });
+
+  it("[AC-022] deletes the post on confirmation and removes it from the UI", async () => {
+    vi.mocked(api.DELETE).mockImplementation((async () => ({
+      data: { deleted: true },
+      error: undefined,
+      response: new Response(),
+    })) as never);
+
+    renderScreen();
+    openAsAuthor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this post" }));
+
+    expect(
+      screen.getByRole("alertdialog", { name: "Confirm deleting this post" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.DELETE).toHaveBeenCalledWith("/posts/{post_id}", {
+      params: { path: { post_id: "p_4821" } },
+    });
+    expect(await screen.findByText("You deleted this post")).toBeInTheDocument();
+  });
+
+  it("[AC-022] shows the server's error message when deletion fails", async () => {
+    vi.mocked(api.DELETE).mockImplementation((async () => ({
+      data: undefined,
+      error: { detail: "Something went wrong. Try again." },
+      response: new Response(null, { status: 500 }),
+    })) as never);
+
+    renderScreen();
+    openAsAuthor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this post" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+  });
+
+  it("[AC-023] does not show the delete control to a member who is not the post's owner", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Post actions" }));
+
+    expect(screen.queryByRole("button", { name: "Delete this post" })).not.toBeInTheDocument();
+    expect(api.DELETE).not.toHaveBeenCalled();
   });
 });

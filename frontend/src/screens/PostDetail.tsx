@@ -124,6 +124,7 @@ export default function Screen() {
   const [editError, setEditError] = React.useState("");
   const [confirmPost, setConfirmPost] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState("");
   const [liked, setLiked] = React.useState(false);
   const [likes, setLikes] = React.useState(34);
   const [replies, setReplies] = React.useState(INITIAL_REPLIES);
@@ -150,6 +151,21 @@ export default function Screen() {
   };
 
   const askSignIn = (what) => setPrompt(what);
+
+  const deletePost = () => {
+    setConfirmPost(false);
+    (async () => {
+      const { error: apiError } = await api.DELETE("/posts/{post_id}", {
+        params: { path: { post_id: POST.id } },
+      });
+      if (apiError) {
+        setDeleteError(apiError.detail || "Something went wrong. Try again.");
+        return;
+      }
+      setDeleteError("");
+      setDeleted(true);
+    })();
+  };
 
   const saveEdit = (e) => {
     e.preventDefault();
@@ -498,10 +514,7 @@ export default function Screen() {
                       Keep the post
                     </Button>
                     <Button
-                      onClick={() => {
-                        setConfirmPost(false);
-                        setDeleted(true);
-                      }}
+                      onClick={deletePost}
                       style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
                     >
                       Delete post
@@ -509,6 +522,8 @@ export default function Screen() {
                   </span>
                 </div>
               ) : null}
+
+              {deleteError ? <Notice>{deleteError}</Notice> : null}
 
               <div
                 className="mt-7 flex flex-wrap items-center gap-5"

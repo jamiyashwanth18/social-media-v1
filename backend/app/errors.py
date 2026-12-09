@@ -66,3 +66,8 @@ POST_NOT_FOUND = ApiError(status.HTTP_404_NOT_FOUND, "No post exists with this i
 POST_EDIT_NOT_PERMITTED = ApiError(
     status.HTTP_403_FORBIDDEN, "You are not permitted to edit this post."
 )
+
+# DELETE /posts/{id} (AC-023, NFR-006): the signed-in member is not this post's owner.
+POST_DELETE_NOT_PERMITTED = ApiError(
+    status.HTTP_403_FORBIDDEN, "You are not permitted to delete this post."
+)

@@ -158,6 +158,15 @@ class PostEditRequest(ApiModel):
     text: str
 
 
+class DeletePostResponse(ApiModel):
+    """Body of DELETE /posts/{id}: confirms the post was removed from its own endpoint,
+    the owner's post list, every follower's home feed and the explore timeline (US-009,
+    AC-022).
+    """
+
+    deleted: bool = True
+
+
 class ProfilePostsResponse(ApiModel):
     """Body of GET /users/{username}/posts: the member's posts, paginated (AC-011,
     AC-012).

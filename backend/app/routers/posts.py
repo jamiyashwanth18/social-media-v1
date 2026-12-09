@@ -18,12 +18,19 @@ from app.database import get_db
 from app.errors import (
     EMPTY_POST_TEXT,
     NOT_SIGNED_IN,
+    POST_DELETE_NOT_PERMITTED,
     POST_EDIT_NOT_PERMITTED,
     POST_NOT_FOUND,
     POST_TEXT_TOO_LONG,
 )
 from app.models import Follow, Post, User
-from app.schemas import HomeFeedResponse, PostCreateRequest, PostEditRequest, PostRead
+from app.schemas import (
+    DeletePostResponse,
+    HomeFeedResponse,
+    PostCreateRequest,
+    PostEditRequest,
+    PostRead,
+)
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 feed_router = APIRouter(prefix="/feed", tags=["Posts"])
@@ -113,6 +120,30 @@ def edit_post(
     db.commit()
     db.refresh(post)
     return PostRead.model_validate(post)
+
+
+@router.delete(
+    "/{post_id}",
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.detail},
+        POST_DELETE_NOT_PERMITTED.status_code: {"description": POST_DELETE_NOT_PERMITTED.detail},
+        POST_NOT_FOUND.status_code: {"description": POST_NOT_FOUND.detail},
+    },
+)
+def delete_post(
+    post_id: Annotated[str, Path(min_length=1, max_length=36)],
+    db: DbSession,
+    current: Annotated[User, Depends(current_user)],
+) -> DeletePostResponse:
+    """AC-022, AC-023, NFR-006: owner-only delete, removed from every feed."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(POST_NOT_FOUND.status_code, POST_NOT_FOUND.detail)
+    if post.user_id != current.id:
+        raise HTTPException(POST_DELETE_NOT_PERMITTED.status_code, POST_DELETE_NOT_PERMITTED.detail)
+    db.delete(post)
+    db.commit()
+    return DeletePostResponse()
 
 
 @feed_router.get(

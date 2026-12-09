@@ -626,6 +626,63 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Delete Post",
+        "description": "AC-022, AC-023, NFR-006: owner-only delete, removed from every feed.",
+        "operationId": "delete_post_posts__post_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePostResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "403": {
+            "description": "You are not permitted to delete this post."
+          },
+          "404": {
+            "description": "No post exists with this id."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/feed/home": {
@@ -730,6 +787,18 @@
         "type": "object",
         "title": "DeleteAccountResponse",
         "description": "Body of DELETE /account: confirms the account and its data were removed or\nanonymised and every active session was ended (AC-008, AC-009, NFR-004, NFR-007)."
+      },
+      "DeletePostResponse": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DeletePostResponse",
+        "description": "Body of DELETE /posts/{id}: confirms the post was removed from its own endpoint,\nthe owner's post list, every follower's home feed and the explore timeline (US-009,\nAC-022)."
       },
       "EditProfileRequest": {
         "properties": {
